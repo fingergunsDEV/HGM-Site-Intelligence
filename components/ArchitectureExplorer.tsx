@@ -16,9 +16,22 @@ import {
 } from 'lucide-react';
 import { PROJECT_FILES, ProjectFile } from '@/lib/project-architecture';
 
-export function ArchitectureExplorer() {
+interface ArchitectureExplorerProps {
+  activeSubView?: string;
+  onSubViewChange?: (view: string) => void;
+}
+
+export function ArchitectureExplorer({ activeSubView, onSubViewChange }: ArchitectureExplorerProps) {
   const [selectedFile, setSelectedFile] = useState<ProjectFile>(PROJECT_FILES[2]); // backend/main.py
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [internalCategory, setInternalCategory] = useState<string>('ALL');
+  const selectedCategory =
+    activeSubView && ['ALL', 'backend', 'modules', 'routes', 'frontend', 'components', 'root'].includes(activeSubView)
+      ? activeSubView
+      : internalCategory;
+  const setSelectedCategory = (next: string) => {
+    setInternalCategory(next);
+    onSubViewChange?.(next);
+  };
   const [copied, setCopied] = useState(false);
 
   const categories = ['ALL', 'backend', 'modules', 'routes', 'frontend', 'components', 'root'];

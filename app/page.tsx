@@ -7,7 +7,7 @@ import {
   generateSchema, 
   auditPage, 
   generateLinkSuggestions,
-  getHolisticGrowthMarketingPages 
+  SITE_PRESETS 
 } from '@/lib/crawler-engine';
 import { 
   CrawlConfig, 
@@ -35,12 +35,12 @@ import {
   signInWithGoogle
 } from '@/lib/auth-storage';
 
-import { Sparkles, ChevronRight, Search, Zap, Mail, Download, Bot } from 'lucide-react';
+import { Sparkles, ChevronRight, Search, Zap, Mail, Download, Bot, Sliders, ChevronDown, ChevronUp, Play, Globe, Eye } from 'lucide-react';
 import { Header, AppTabType } from '@/components/Header';
 import { SuperMenu } from '@/components/SuperMenu';
 import { ToolSwitcherModal } from '@/components/ToolSwitcherModal';
 import { RemediationCenterView } from '@/components/RemediationCenterView';
-import { SmtpRelayView } from '@/components/SmtpRelayView';
+import { ReportingInsightsPanel } from '@/components/ReportingInsightsPanel';
 import { ConfigPanel } from '@/components/ConfigPanel';
 import { ControlBar } from '@/components/ControlBar';
 import { ProgressDashboard } from '@/components/ProgressDashboard';
@@ -53,7 +53,6 @@ import { SeoHeatmap } from '@/components/SeoHeatmap';
 import { AISuggestionsView } from '@/components/AISuggestionsView';
 import { ArchitectureExplorer } from '@/components/ArchitectureExplorer';
 import { CodebaseManager } from '@/components/CodebaseManager';
-import { SmtpManagerModal } from '@/components/SmtpManagerModal';
 import { AuthModal } from '@/components/AuthModal';
 import { SubscriptionModal } from '@/components/SubscriptionModal';
 import { FixAllModal } from '@/components/FixAllModal';
@@ -62,11 +61,14 @@ import { ContentProtection } from '@/components/ContentProtection';
 import { OrchestratorView } from '@/components/OrchestratorView';
 import { CicdPipelineView } from '@/components/CicdPipelineView';
 import { JsonIngestView } from '@/components/JsonIngestView';
+import { DataTransferView } from '@/components/DataTransferView';
+import { GeoDiffView } from '@/components/GeoDiffView';
+import { ExecutiveSuiteView } from '@/components/ExecutiveSuiteView';
 import { SuperAdminChatbot } from '@/components/SuperAdminChatbot';
-import { GoogleDataView } from '@/components/GoogleDataView';
-import { SmtpConfig } from '@/types/site-intelligence';
 import { fixAllPages, fixPageHtml, FixAllSummary, PageFixResult } from '@/lib/html-fixer';
 import { getAceOrchestrator } from '@/lib/ace-orchestrator';
+import { safeParseJsonResponse } from '@/lib/utils';
+import { getDefaultTertiaryTab } from '@/lib/navigation-config';
 
 export default function Home() {
   // User Session & Plan Tier synchronized via useSyncExternalStore for hydration safety
@@ -94,6 +96,26 @@ export default function Home() {
   const [isSuperMenuCollapsed, setIsSuperMenuCollapsed] = useState(false);
   const [isMobileSuperMenuOpen, setIsMobileSuperMenuOpen] = useState(false);
   const [isToolSwitcherOpen, setIsToolSwitcherOpen] = useState(false);
+  const [showAdvancedCrawl, setShowAdvancedCrawl] = useState(false);
+  const [tertiaryTabsByTool, setTertiaryTabsByTool] = useState<Record<string, string>>({});
+  const activeTertiaryTab = tertiaryTabsByTool[activeTab] || getDefaultTertiaryTab(activeTab);
+
+  const handleSelectTertiaryTab = (subTabId: string) => {
+    setTertiaryTabsByTool(prev => ({ ...prev, [activeTab]: subTabId }));
+    if (activeTab === 'dashboard') {
+      if (subTabId === 'crawl-options') {
+        setShowAdvancedCrawl(true);
+      } else if (subTabId === 'overview') {
+        setShowAdvancedCrawl(false);
+      } else if (subTabId === 'priority' || subTabId === 'improved' || subTabId === 'advisories') {
+        if (typeof document !== 'undefined') {
+          document.getElementById('reporting-insights-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    } else if (activeTab === 'copilot' && subTabId === 'launch') {
+      setIsSuperAdminChatOpen(true);
+    }
+  };
 
   // Tab Breadcrumb & Category Helpers
   const getTabDomainLabel = (tab: AppTabType): string => {
@@ -101,6 +123,8 @@ export default function Home() {
       case 'dashboard':
       case 'results':
       case 'fixall':
+      case 'geo-diff':
+      case 'executive':
         return 'SEO & Audit';
       case 'graph':
       case 'heatmap':
@@ -114,9 +138,8 @@ export default function Home() {
       case 'architecture':
         return 'Engineering Suite';
       case 'payloads':
-      case 'google':
+      case 'transfer':
         return 'Data & Schemas';
-      case 'smtp':
       case 'logs':
         return 'Relay & Logs';
       default:
@@ -132,6 +155,10 @@ export default function Home() {
         return 'Site Audit & Pages Inventory';
       case 'fixall':
         return 'Auto-Fix All Remediation Engine';
+      case 'geo-diff':
+        return 'AI Search (GEO) & Crawl Time Machine';
+      case 'executive':
+        return 'Executive Reports, Watchlist & 1-Yr Seat License';
       case 'graph':
         return 'Internal Link Graph Network';
       case 'heatmap':
@@ -142,16 +169,14 @@ export default function Home() {
         return 'Codebase IDE & Live HTML Editor';
       case 'payloads':
         return 'JSON-LD Engine & Schema Payloads';
-      case 'google':
-        return 'Google Analytics 4 & Search Console';
+      case 'transfer':
+        return 'Audit Data Transfer & Secured API Hub';
       case 'cicd':
         return 'CI/CD Pipeline & Health Stages';
       case 'orchestrator':
         return 'ACE Cognitive Orchestrator';
       case 'architecture':
         return 'System Architecture & Tech Specs';
-      case 'smtp':
-        return 'SMTP Mail Relay & Dispatch';
       case 'logs':
         return 'Live Crawl Terminal Log Stream';
       case 'copilot':
@@ -161,37 +186,23 @@ export default function Home() {
     }
   };
 
-  // SMTP State
-  const [isSmtpModalOpen, setIsSmtpModalOpen] = useState(false);
-  const [selectedPageForSmtp, setSelectedPageForSmtp] = useState<PageMetadata | null>(null);
-  const [smtpConfig, setSmtpConfig] = useState<SmtpConfig>({
-    host: 'smtp.yourdomain.com',
-    port: 465,
-    secure: true,
-    user: 'admin@yourdomain.com',
-    pass: '',
-    fromName: 'Site Intelligence Platform',
-    fromEmail: 'admin@yourdomain.com',
-    defaultRecipient: 'jgibsonwebdesign@gmail.com',
-    preset: 'ssl-465',
-    autoSendAfterCrawl: false,
-    alertOnCriticalOnly: false
-  });
-
   const [summary, setSummary] = useState<CrawlSummary>({
     taskId: 'task-initial',
     status: 'idle',
     totalPages: 0,
     crawledPages: 0,
     percent: 0,
+    coveragePercent: 0,
     elapsedSeconds: 0,
     criticalIssuesCount: 0,
     warningIssuesCount: 0,
     noticeIssuesCount: 0,
     totalLinksFound: 0,
     schemasGeneratedCount: 0,
+    existingSchemasCount: 0,
     aiSuggestionsCount: 0,
-    avgResponseTimeMs: 0
+    avgResponseTimeMs: null,
+    responseTimeMeasured: false
   });
 
   const [pages, setPages] = useState<PageMetadata[]>([]);
@@ -229,19 +240,6 @@ export default function Home() {
     setLogs(prev => [...prev, newLog]);
   };
 
-  // After the Google OAuth callback redirects to /?google=<status>, open the GA4 & Search Console tab.
-  // GoogleDataView reads and clears the flag once mounted.
-  useEffect(() => {
-    let cancelled = false;
-    Promise.resolve().then(() => {
-      if (cancelled || typeof window === 'undefined') return;
-      if (new URLSearchParams(window.location.search).has('google')) setActiveTab('google');
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const handleOpenAuth = (mode: 'signup' | 'signin' = 'signup') => {
     setAuthModalMode(mode);
     setIsAuthModalOpen(true);
@@ -257,28 +255,119 @@ export default function Home() {
     addLog('INFO', 'User signed out. Free trial and subscription session cleared.');
   };
 
-  // Switch preset
+  // Switch preset domain & connect real data source
   const handleSelectPreset = (presetName: string) => {
     setSelectedPresetName(presetName);
-    addLog('INFO', `Active target domain: ${config.base_url}`);
+    const target = SITE_PRESETS.find(p => p.name === presetName) || SITE_PRESETS[0];
+    if (target) {
+      setConfig(prev => ({
+        ...prev,
+        base_url: target.baseUrl,
+        sitemap: target.sitemap
+      }));
+      addLog('INFO', `Switched active target to ${target.name} (${target.baseUrl})`);
+      addLog('INFO', `Connecting real data source: ${target.sitemap}`);
+      handleImportRealSitemap(target.sitemap);
+    }
   };
+
+  // Auto-connect to real live data source on initial startup
+  useEffect(() => {
+    let isSubscribed = true;
+    const controller = new AbortController();
+
+    async function fetchInitialBatch() {
+      const response = await fetch('/api/crawl/live', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          sitemapUrl: DEFAULT_CONFIG.sitemap,
+          baseUrl: DEFAULT_CONFIG.base_url,
+          maxPages: 12,
+          userAgent: DEFAULT_CONFIG.user_agent
+        })
+      });
+      return await safeParseJsonResponse(response);
+    }
+
+    async function autoConnectLiveDataSource() {
+      addLog('INFO', `Connecting to real live data source: ${DEFAULT_CONFIG.sitemap}...`);
+      try {
+        let parsed = await fetchInitialBatch();
+
+        // Retry once cleanly if Next dev / proxy is warming up and returned transient HTML/502/503
+        if (isSubscribed && !parsed.ok && (parsed.isHtml || parsed.status === 502 || parsed.status === 503 || parsed.status === 504)) {
+          await new Promise(r => setTimeout(r, 1500));
+          if (!isSubscribed) return;
+          parsed = await fetchInitialBatch();
+        }
+
+        const data = parsed.data;
+        if (isSubscribed && parsed.ok && data?.success && Array.isArray(data.pages) && data.pages.length > 0) {
+          const livePages: PageMetadata[] = data.pages;
+          const computedSuggestions: AISuggestion[] = Array.isArray(data.suggestions)
+            ? data.suggestions
+            : generateLinkSuggestions(livePages);
+          setPages(livePages);
+
+          const serverSummary: Partial<CrawlSummary> = data.summary || {};
+          const totalDiscovered = data.totalSitemapUrls || serverSummary.totalPages || livePages.length;
+          const coveragePct = totalDiscovered > 0
+            ? Number(((livePages.length / totalDiscovered) * 100).toFixed(1))
+            : 100;
+
+          setSummary(prev => ({
+            ...prev,
+            ...serverSummary,
+            status: 'done',
+            percent: serverSummary.percent ?? coveragePct,
+            coveragePercent: serverSummary.coveragePercent ?? coveragePct,
+            totalPages: totalDiscovered,
+            crawledPages: livePages.length,
+            aiSuggestionsCount: computedSuggestions.length
+          }));
+
+          setSuggestions(computedSuggestions);
+          addLog('SUCCESS', `Connected to real data source: ${livePages.length} of ${totalDiscovered} live pages synced (${coveragePct}% coverage) from ${DEFAULT_CONFIG.sitemap}.`);
+
+          // Sync real live pages into ACE Orchestrator
+          const ace = getAceOrchestrator();
+          ace.ingestPagesIntoTasks(livePages);
+        } else if (isSubscribed) {
+          const notice = parsed.isHtml
+            ? 'Live crawler API returned HTML while warming up or running in static mode — click Start Crawl or upload an XML sitemap to begin.'
+            : (data?.error || parsed.error || 'Ready for live crawl.');
+          addLog('INFO', `Live data auto-connect notice: ${notice}`);
+        }
+      } catch (err: any) {
+        if (isSubscribed && err?.name !== 'AbortError') {
+          addLog('INFO', `Live data auto-connect notice: ${err?.message || 'Ready for live crawl.'}`);
+        }
+      }
+    }
+
+    autoConnectLiveDataSource();
+
+    return () => {
+      isSubscribed = false;
+      controller.abort();
+    };
+  }, []);
 
   // Crawl Execution
   const handleStartCrawl = async () => {
     if (summary.status === 'running') return;
 
-    // Check Authentication
-    if (!user) {
-      addLog('WARN', 'Account required to initiate a test crawl. Please create an account to start your free test.');
-      handleOpenAuth('signup');
-      return;
-    }
-
     // Check Plan Limits & Pricing: 1 free crawl, $1 per crawl thereafter
     const crawlCheck = canUserRunCrawl(user);
     if (!crawlCheck.allowed) {
       addLog('WARN', crawlCheck.reason || 'Insufficient balance for crawl. Each crawl costs $1 after your 1 free test crawl.');
-      handleOpenSubscription('limit');
+      if (!user) {
+        handleOpenAuth('signup');
+      } else {
+        handleOpenSubscription('limit');
+      }
       return;
     }
 
@@ -338,10 +427,11 @@ export default function Home() {
         })
       });
 
-      const data = await response.json();
+      const parsed = await safeParseJsonResponse(response);
+      const data = parsed.data;
 
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || `HTTP ${response.status} failed to crawl live sitemap`);
+      if (!parsed.ok || !data?.success) {
+        throw new Error(data?.error || parsed.error || `HTTP ${response.status} failed to crawl live sitemap`);
       }
 
       clearInterval(elapsedInterval);
@@ -362,27 +452,27 @@ export default function Home() {
       });
 
       // Compute AI suggestions if module is enabled
-      const generatedSuggestions = config.ai_suggest ? generateLinkSuggestions(livePages) : [];
+      const generatedSuggestions: AISuggestion[] = config.ai_suggest
+        ? (Array.isArray(data.suggestions) ? data.suggestions : generateLinkSuggestions(livePages))
+        : [];
       setSuggestions(generatedSuggestions);
       setPages(livePages);
 
-      const totalCritical = livePages.reduce((acc, p) => acc + p.issues.filter(i => i.type === 'critical').length, 0);
-      const totalWarn = livePages.reduce((acc, p) => acc + p.issues.filter(i => i.type === 'warning').length, 0);
-      const totalNotice = livePages.reduce((acc, p) => acc + p.issues.filter(i => i.type === 'notice').length, 0);
-      const totalLinks = livePages.reduce((acc, p) => acc + (p.extractedLinks?.length || 0), 0);
+      const serverSummary: Partial<CrawlSummary> = data.summary || {};
+      const totalDiscovered = data.totalSitemapUrls || serverSummary.totalPages || livePages.length;
+      const coveragePct = totalDiscovered > 0
+        ? Number(((livePages.length / totalDiscovered) * 100).toFixed(1))
+        : 100;
 
       setSummary(prev => ({
         ...prev,
+        ...serverSummary,
         status: 'done',
-        percent: 100,
+        percent: serverSummary.percent ?? coveragePct,
+        coveragePercent: serverSummary.coveragePercent ?? coveragePct,
         currentUrl: undefined,
-        totalPages: data.totalSitemapUrls || livePages.length,
+        totalPages: totalDiscovered,
         crawledPages: livePages.length,
-        criticalIssuesCount: totalCritical,
-        warningIssuesCount: totalWarn,
-        noticeIssuesCount: totalNotice,
-        totalLinksFound: totalLinks,
-        schemasGeneratedCount: livePages.length,
         aiSuggestionsCount: generatedSuggestions.length,
         elapsedSeconds: Math.floor((Date.now() - startTime) / 1000)
       }));
@@ -414,6 +504,89 @@ export default function Home() {
     }
   };
 
+  // Direct Genuine Sitemap Import Handler
+  const handleImportRealSitemap = async (customSitemapUrl?: string, xmlContent?: string) => {
+    if (summary.status === 'running') return;
+    const targetUrl = customSitemapUrl || config.sitemap;
+
+    addLog('INFO', `[Real Sitemap Import] Initiating genuine XML extraction: ${xmlContent ? 'Uploaded XML Payload' : targetUrl}`);
+    addLog('INFO', `Mode: Real HTTP Crawl & Live DOM Extraction (Base: ${config.base_url})`);
+
+    const startTime = Date.now();
+    setSummary(prev => ({
+      ...prev,
+      taskId: `import-task-${Date.now()}`,
+      status: 'running',
+      percent: 15,
+      elapsedSeconds: 0
+    }));
+
+    try {
+      const response = await fetch('/api/crawl/live', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sitemapUrl: targetUrl,
+          xmlContent,
+          baseUrl: config.base_url,
+          maxPages: config.max_pages,
+          userAgent: config.user_agent
+        })
+      });
+
+      const parsed = await safeParseJsonResponse(response);
+      const data = parsed.data;
+      if (!parsed.ok || !data?.success) {
+        throw new Error(data?.error || parsed.error || 'Failed to import real sitemap');
+      }
+
+      const importedPages: PageMetadata[] = data.pages || [];
+      setPages(importedPages);
+
+      const generatedSuggestions: AISuggestion[] = config.ai_suggest
+        ? (Array.isArray(data.suggestions) ? data.suggestions : generateLinkSuggestions(importedPages))
+        : [];
+      setSuggestions(generatedSuggestions);
+
+      addLog('SUCCESS', `[Real Sitemap Import] Extracted ${data.totalSitemapUrls} genuine URLs from XML sitemap!`);
+      addLog('INFO', `[Real Sitemap Import] Live scraped and audited ${importedPages.length} real HTML pages.`);
+
+      importedPages.forEach(p => {
+        addLog('INFO', `Real page: ${p.title} (${p.statusCode} OK, ${p.wordCount} words, ${p.extractedLinks?.length || 0} links)`, p.url);
+      });
+
+      const serverSummary: Partial<CrawlSummary> = data.summary || {};
+      const totalDiscovered = data.totalSitemapUrls || serverSummary.totalPages || importedPages.length;
+      const coveragePct = totalDiscovered > 0
+        ? Number(((importedPages.length / totalDiscovered) * 100).toFixed(1))
+        : 100;
+
+      setSummary(prev => ({
+        ...prev,
+        ...serverSummary,
+        status: 'done',
+        percent: serverSummary.percent ?? coveragePct,
+        coveragePercent: serverSummary.coveragePercent ?? coveragePct,
+        totalPages: totalDiscovered,
+        crawledPages: importedPages.length,
+        aiSuggestionsCount: generatedSuggestions.length,
+        elapsedSeconds: Math.floor((Date.now() - startTime) / 1000)
+      }));
+
+      addLog('SUCCESS', `Sitemap imported! Switched to site inventory table.`);
+      setActiveTab('results');
+
+      confetti({
+        particleCount: 40,
+        spread: 50,
+        origin: { y: 0.85 }
+      });
+    } catch (err: any) {
+      addLog('ERROR', `[Real Sitemap Import Error] ${err.message || 'Network error'}`);
+      setSummary(prev => ({ ...prev, status: 'error' }));
+    }
+  };
+
   const handlePauseCrawl = () => {
     isPausedRef.current = true;
     setSummary(prev => ({ ...prev, status: 'paused' }));
@@ -437,14 +610,17 @@ export default function Home() {
       totalPages: 0,
       crawledPages: 0,
       percent: 0,
+      coveragePercent: 0,
       elapsedSeconds: 0,
       criticalIssuesCount: 0,
       warningIssuesCount: 0,
       noticeIssuesCount: 0,
       totalLinksFound: 0,
       schemasGeneratedCount: 0,
+      existingSchemasCount: 0,
       aiSuggestionsCount: 0,
-      avgResponseTimeMs: 0
+      avgResponseTimeMs: null,
+      responseTimeMeasured: false
     });
     addLog('INFO', 'Crawl session and memory cache cleared.');
   };
@@ -550,8 +726,9 @@ export default function Home() {
     addLog('SUCCESS', `Applied Gemini AI SEO fixes to ${url}`, url);
   };
 
-  // Auto-Fix All Engine: Rewrites all HTML files, injects schemas, fixes errors & validates ($3/run)
-  const handleTriggerFixAll = async () => {
+  // One-Button Fix All Engine: Crawls if needed, rewrites all HTML files, injects schemas, fixes errors & applies directly to reporting insights
+  const handleTriggerFixAll = async (openModalAfter: unknown = false) => {
+    const shouldOpenModal = openModalAfter === true;
     // Check advanced feature permissions
     const advCheck = canUserRunAdvancedFeature(user);
     if (!advCheck.allowed) {
@@ -561,19 +738,42 @@ export default function Home() {
     }
 
     let targetPages = pages;
-    
-    // If no pages crawled yet, load initial preset pages to fix
+
+    // If no pages crawled yet, import genuine sitemap pages from configured sitemap
     if (targetPages.length === 0) {
-      addLog('INFO', 'Initializing target sitemap pages for Auto-Fix Engine...');
-      const loaded = getHolisticGrowthMarketingPages();
-      setPages(loaded);
-      targetPages = loaded;
+      addLog('INFO', `Auto-Fix Engine: Fetching real sitemap pages from ${config.sitemap}...`);
+      try {
+        const liveRes = await fetch('/api/crawl/live', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sitemapUrl: config.sitemap,
+            baseUrl: config.base_url,
+            maxPages: config.max_pages,
+            userAgent: config.user_agent
+          })
+        });
+        const parsed = await safeParseJsonResponse(liveRes);
+        const liveData = parsed.data;
+        if (parsed.ok && liveData?.success && liveData.pages?.length > 0) {
+          targetPages = liveData.pages;
+          setPages(targetPages);
+          addLog('SUCCESS', `Fetched ${targetPages.length} genuine sitemap pages directly for Auto-Fix remediation.`);
+        } else {
+          throw new Error(liveData?.error || parsed.error || 'Failed to fetch live sitemap');
+        }
+      } catch (err: any) {
+        addLog('ERROR', `Live sitemap retrieval issue: ${err.message}. Auto-Fix requires real live pages from ${config.sitemap}.`);
+        return;
+      }
     }
 
-    setIsFixAllModalOpen(true);
+    if (shouldOpenModal) {
+      setIsFixAllModalOpen(true);
+    }
     setIsFixAllRunning(true);
     setFixAllProgress(10);
-    addLog('INFO', `⚡ Starting Auto-Fix All Engine across ${targetPages.length} sitemap pages...`);
+    addLog('INFO', `Starting One-Button Fix All across ${targetPages.length} pages...`);
 
     // Execute real progressive page-by-page HTML remediation and validation
     const pageResults: PageFixResult[] = [];
@@ -590,11 +790,14 @@ export default function Home() {
       const fixed = fixPageHtml(page, config.base_url);
       pageResults.push(fixed);
 
+      const remainingCodes = new Set(fixed.updatedMetadata.issues.map(iss => iss.code));
       for (const orig of fixed.originalIssues) {
-        if (orig.type === 'critical') criticalResolved++;
-        else if (orig.type === 'warning') warningResolved++;
-        else if (orig.type === 'notice') noticeResolved++;
-        totalFixed++;
+        if (!remainingCodes.has(orig.code)) {
+          if (orig.type === 'critical') criticalResolved++;
+          else if (orig.type === 'warning') warningResolved++;
+          else if (orig.type === 'notice') noticeResolved++;
+          totalFixed++;
+        }
       }
 
       const percent = Math.round(15 + ((i + 1) / targetPages.length) * 85);
@@ -602,12 +805,9 @@ export default function Home() {
 
       if (fixed.fixedIssues.length > 0) {
         addLog('INFO', `Remediated ${page.url}: fixed ${fixed.fixedIssues.join(', ')}`, page.url);
-      } else {
-        addLog('INFO', `Verified 100% compliant HTML & Schema for ${page.url}`, page.url);
       }
 
-      // Small async yield to allow UI repaint
-      await new Promise(r => setTimeout(r, 25));
+      await new Promise(r => setTimeout(r, 15));
     }
 
     const scoreBefore = Math.round(pageResults.reduce((acc, r) => acc + r.healthScoreBefore, 0) / Math.max(1, pageResults.length));
@@ -624,19 +824,45 @@ export default function Home() {
       overallHealthScoreAfter: scoreAfter
     };
 
+    const updatedPages = pageResults.map(r => r.updatedMetadata);
+    const n = updatedPages.length;
+    const crit = updatedPages.reduce((sum, p) => sum + p.issues.filter(i => i.type === 'critical').length, 0);
+    const warn = updatedPages.reduce((sum, p) => sum + p.issues.filter(i => i.type === 'warning').length, 0);
+    const notice = updatedPages.reduce((sum, p) => sum + p.issues.filter(i => i.type === 'notice').length, 0);
+    const avgHealth = Math.round(updatedPages.reduce((s, p) => s + (p.healthScore ?? 100), 0) / Math.max(1, n));
+    const avgComp = Math.round(updatedPages.reduce((s, p) => s + (p.comprehensiveScore ?? p.healthScore ?? 100), 0) / Math.max(1, n));
+    const avgSeo = Math.round(updatedPages.reduce((s, p) => s + (p.seoScore ?? 100), 0) / Math.max(1, n));
+    const avgSchema = Math.round(updatedPages.reduce((s, p) => s + (p.schemaScore ?? 100), 0) / Math.max(1, n));
+    const avgAeo = Math.round(updatedPages.reduce((s, p) => s + (p.aeoScore ?? 100), 0) / Math.max(1, n));
+
+    // Apply directly so Reporting Insights and Inventory update immediately in one click
+    setPages(updatedPages);
+    setSummary(prev => ({
+      ...prev,
+      status: 'done',
+      criticalIssuesCount: crit,
+      warningIssuesCount: warn,
+      noticeIssuesCount: notice,
+      schemasGeneratedCount: resultSummary.totalPages,
+      avgHealthScore: avgHealth,
+      avgComprehensiveScore: avgComp,
+      avgSeoScore: avgSeo,
+      avgSchemaScore: avgSchema,
+      avgAeoScore: avgAeo
+    }));
     setFixAllSummary(resultSummary);
     setFixAllProgress(100);
     setIsFixAllRunning(false);
 
     // Sync directly with ACE Cognitive Orchestrator
     const ace = getAceOrchestrator();
-    ace.ingestPagesIntoTasks(pageResults.map(r => r.updatedMetadata));
+    ace.ingestPagesIntoTasks(updatedPages);
     ace.emitBusMessage({
       bus: 'northbound',
       from: 'work-builder-1',
       to: 'operational',
       type: 'result',
-      payload: `Auto-Fix All successfully repaired ${totalFixed} SEO defects across ${targetPages.length} pages. Health score increased to ${scoreAfter}%.`,
+      payload: `Auto-Fix All resolved ${totalFixed} SEO/Schema issues across ${targetPages.length} pages. Health score improved from ${scoreBefore}% to ${scoreAfter}%.`,
       layer: 'operational',
       severity: 'success'
     });
@@ -650,27 +876,41 @@ export default function Home() {
     }
 
     addLog(
-      'SUCCESS', 
-      `Auto-Fix Complete! Fixed ${resultSummary.totalIssuesFixed} SEO violations across ${resultSummary.totalPages} pages. Health Score: ${resultSummary.overallHealthScoreBefore}% → ${resultSummary.overallHealthScoreAfter}%.`
+      'SUCCESS',
+      `Auto-Fix Complete! Resolved ${resultSummary.totalIssuesFixed} violations across ${resultSummary.totalPages} pages. Health Score: ${resultSummary.overallHealthScoreBefore}% → ${resultSummary.overallHealthScoreAfter}%.`
     );
   };
 
   const handleApplyAllFixesToState = () => {
     if (!fixAllSummary || fixAllSummary.pagesFixed.length === 0) return;
 
-    // Update pages in state with newly fixed metadata and clean HTML
-    setPages(fixAllSummary.pagesFixed.map(p => p.updatedMetadata));
+    const updatedPages = fixAllSummary.pagesFixed.map(p => p.updatedMetadata);
+    setPages(updatedPages);
 
-    // Recalculate summary metrics to reflect 100% clean audit
+    const n = updatedPages.length;
+    const crit = updatedPages.reduce((sum, p) => sum + p.issues.filter(i => i.type === 'critical').length, 0);
+    const warn = updatedPages.reduce((sum, p) => sum + p.issues.filter(i => i.type === 'warning').length, 0);
+    const notice = updatedPages.reduce((sum, p) => sum + p.issues.filter(i => i.type === 'notice').length, 0);
+    const avgHealth = Math.round(updatedPages.reduce((s, p) => s + (p.healthScore ?? 100), 0) / Math.max(1, n));
+    const avgComp = Math.round(updatedPages.reduce((s, p) => s + (p.comprehensiveScore ?? p.healthScore ?? 100), 0) / Math.max(1, n));
+    const avgSeo = Math.round(updatedPages.reduce((s, p) => s + (p.seoScore ?? 100), 0) / Math.max(1, n));
+    const avgSchema = Math.round(updatedPages.reduce((s, p) => s + (p.schemaScore ?? 100), 0) / Math.max(1, n));
+    const avgAeo = Math.round(updatedPages.reduce((s, p) => s + (p.aeoScore ?? 100), 0) / Math.max(1, n));
+
     setSummary(prev => ({
       ...prev,
-      criticalIssuesCount: 0,
-      warningIssuesCount: 0,
-      noticeIssuesCount: 0,
-      schemasGeneratedCount: fixAllSummary.totalPages
+      criticalIssuesCount: crit,
+      warningIssuesCount: warn,
+      noticeIssuesCount: notice,
+      schemasGeneratedCount: fixAllSummary.totalPages,
+      avgHealthScore: avgHealth,
+      avgComprehensiveScore: avgComp,
+      avgSeoScore: avgSeo,
+      avgSchemaScore: avgSchema,
+      avgAeoScore: avgAeo
     }));
 
-    addLog('SUCCESS', `Applied clean HTML and verified schemas to all ${fixAllSummary.totalPages} pages in main inventory.`);
+    addLog('SUCCESS', `Applied clean HTML and verified schemas to ${fixAllSummary.totalPages} pages (avg health: ${avgHealth}%).`);
   };
 
   const handlePushPageToCrawler = (auditedPage: PageMetadata) => {
@@ -737,12 +977,10 @@ export default function Home() {
         summary={summary}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        activeTertiaryTab={activeTertiaryTab}
+        onSelectTertiaryTab={handleSelectTertiaryTab}
         selectedPreset={selectedPresetName}
         onSelectPreset={handleSelectPreset}
-        onOpenSmtpModal={() => {
-          setSelectedPageForSmtp(null);
-          setIsSmtpModalOpen(true);
-        }}
         user={user}
         onOpenAuthModal={handleOpenAuth}
         onOpenSubscriptionModal={handleOpenSubscription}
@@ -770,10 +1008,6 @@ export default function Home() {
           pagesCount={pages.length}
           logsCount={logs.length}
           user={user}
-          onOpenSmtpModal={() => {
-            setSelectedPageForSmtp(null);
-            setIsSmtpModalOpen(true);
-          }}
           onOpenSuperAdminChat={() => setIsSuperAdminChatOpen(true)}
           onOpenFixAll={handleTriggerFixAll}
           isMobileOpen={isMobileSuperMenuOpen}
@@ -814,107 +1048,217 @@ export default function Home() {
               {activeTab !== 'fixall' && (
                 <button
                   type="button"
-                  onClick={handleTriggerFixAll}
-                  disabled={pages.length === 0}
-                  className="px-2.5 py-1 bg-[#1a73e8] hover:bg-[#1557b0] text-white rounded-md font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  onClick={() => handleTriggerFixAll(false)}
+                  disabled={isFixAllRunning}
+                  className="px-3 py-1 bg-[#1a73e8] hover:bg-[#1557b0] text-white rounded-md font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Zap className="w-3 h-3 text-white" />
-                  <span>Fix All</span>
-                </button>
-              )}
-
-              {activeTab !== 'smtp' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedPageForSmtp(null);
-                    setIsSmtpModalOpen(true);
-                  }}
-                  className="px-2.5 py-1 bg-white hover:bg-[#f1f3f4] text-[#3c4043] rounded-md border border-[#dadce0] font-medium flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Mail className="w-3 h-3 text-[#1a73e8]" />
-                  <span>SMTP</span>
+                  <span>{isFixAllRunning ? `Fixing ${fixAllProgress}%` : 'Fix All'}</span>
                 </button>
               )}
             </div>
           </div>
-        {/* TAB 1: Live Dashboard & Crawler */}
+        {/* TAB 1: One-Button Fix All & Detailed Reporting Insights */}
         {activeTab === 'dashboard' && (
-          <div className="space-y-6 animate-in fade-in duration-150">
-            {/* Top Config & Controls */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div className="lg:col-span-8">
-                <ConfigPanel
-                  config={config}
-                  setConfig={setConfig}
-                  isRunning={summary.status === 'running'}
-                />
+          <div className="space-y-5 animate-in fade-in duration-150">
+            {/* No-Nonsense One-Button Fix All Command Bar */}
+            <div className="bg-white rounded-lg border border-[#dadce0] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h2 className="text-base sm:text-lg font-semibold text-[#202124]">
+                    One-Button Site Remediation &amp; Reporting Insights
+                  </h2>
+                  <p className="text-xs text-[#5f6368]">
+                    Crawl any sitemap, repair HTML/Schema/AEO/accessibility defects in one click, and inspect full diagnostic metrics.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerFixAll(false)}
+                    disabled={isFixAllRunning || summary.status === 'running'}
+                    className="px-5 py-2.5 bg-[#1a73e8] hover:bg-[#1557b0] text-white rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <Zap className="w-4 h-4 text-white" />
+                    <span>
+                      {isFixAllRunning
+                        ? `Fixing Pages (${fixAllProgress}%)...`
+                        : pages.length === 0
+                        ? 'Scan & Fix All'
+                        : fixAllSummary
+                        ? 'Re-Run Fix All'
+                        : `Fix All (${pages.length} Pages)`}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleStartCrawl}
+                    disabled={summary.status === 'running' || isFixAllRunning}
+                    className="px-3.5 py-2.5 bg-white hover:bg-[#f1f3f4] text-[#3c4043] border border-[#dadce0] rounded-md text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Play className="w-3.5 h-3.5 text-[#1a73e8]" />
+                    <span>{summary.status === 'running' ? 'Crawling...' : 'Crawl Only'}</span>
+                  </button>
+
+                  {fixAllSummary && (
+                    <button
+                      type="button"
+                      onClick={() => setIsFixAllModalOpen(true)}
+                      className="px-3.5 py-2.5 bg-white hover:bg-[#f1f3f4] text-[#1a73e8] border border-[#dadce0] rounded-md text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>HTML Diff</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !showAdvancedCrawl;
+                      setShowAdvancedCrawl(next);
+                      setTertiaryTabsByTool(prev => ({
+                        ...prev,
+                        dashboard: next ? 'crawl-options' : 'overview'
+                      }));
+                    }}
+                    className="px-3 py-2.5 bg-[#f8fafd] hover:bg-[#f1f3f4] text-[#5f6368] border border-[#dadce0] rounded-md text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Options</span>
+                    {showAdvancedCrawl ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
               </div>
 
-              <div className="lg:col-span-4 flex flex-col justify-between space-y-4">
-                <ControlBar
-                  summary={summary}
-                  onStart={handleStartCrawl}
-                  onPause={handlePauseCrawl}
-                  onResume={handleResumeCrawl}
-                  onReset={handleReset}
-                  onDownloadZip={handleDownloadZip}
-                  onDownloadCsv={handleDownloadCsv}
-                  onOpenFixAll={handleTriggerFixAll}
-                  hasResults={pages.length > 0}
-                  user={user}
-                  onOpenSubscriptionModal={handleOpenSubscription}
-                  onOpenAuthModal={() => handleOpenAuth('signup')}
-                />
-
-                {/* Quick Helper Banner */}
-                <div className="p-3.5 bg-white text-[#202124] rounded-lg border border-[#dadce0] text-xs space-y-1">
-                  <div className="flex items-center gap-1.5 font-medium text-[#1a73e8]">
-                    <Zap className="w-3.5 h-3.5" />
-                    <span>Enterprise Schema & Link Engine</span>
+              {/* Target URL & Preset Row */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-[#eef1f4]">
+                <div className="md:col-span-7">
+                  <label className="block text-[11px] font-medium text-[#5f6368] mb-1">
+                    Target Sitemap XML or Site URL
+                  </label>
+                  <div className="relative">
+                    <Globe className="w-4 h-4 text-[#80868b] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="url"
+                      value={config.sitemap}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        let derivedBase = config.base_url;
+                        try {
+                          derivedBase = new URL(val).origin;
+                        } catch {}
+                        setConfig(prev => ({ ...prev, sitemap: val, base_url: derivedBase }));
+                      }}
+                      disabled={summary.status === 'running' || isFixAllRunning}
+                      placeholder="https://example.com/sitemap.xml"
+                      className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm font-mono bg-[#f8fafd] border border-[#dadce0] rounded-md focus:outline-none focus:border-[#1a73e8] focus:bg-white text-[#202124]"
+                    />
                   </div>
-                  <p className="text-[#5f6368] leading-relaxed text-[11px]">
-                    Dispatches recursive sitemap traversal, builds JSON-LD schemas for each page type, validates heading structures, and calculates internal link equity flow.
-                  </p>
+                </div>
+
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] font-medium text-[#5f6368] mb-1">
+                    Site Preset
+                  </label>
+                  <select
+                    value={selectedPresetName}
+                    onChange={(e) => handleSelectPreset(e.target.value)}
+                    disabled={summary.status === 'running' || isFixAllRunning}
+                    className="w-full px-3 py-2 text-xs sm:text-sm bg-[#f8fafd] border border-[#dadce0] rounded-md focus:outline-none focus:border-[#1a73e8] text-[#202124]"
+                  >
+                    {SITE_PRESETS.map(p => (
+                      <option key={p.name} value={p.name}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-medium text-[#5f6368] mb-1">
+                    Page Limit
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={2500}
+                    value={config.max_pages}
+                    onChange={(e) => setConfig(prev => ({ ...prev, max_pages: Math.max(1, Math.min(2500, Number(e.target.value) || 150)) }))}
+                    disabled={summary.status === 'running' || isFixAllRunning}
+                    className="w-full px-3 py-2 text-xs sm:text-sm font-mono tabular-nums bg-[#f8fafd] border border-[#dadce0] rounded-md focus:outline-none focus:border-[#1a73e8] text-[#202124]"
+                  />
                 </div>
               </div>
             </div>
 
-            {/* Live Progress & Stats Cards */}
-            <ProgressDashboard summary={summary} />
+            {/* Collapsible Crawl Controls & Advanced Settings */}
+            {showAdvancedCrawl && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="lg:col-span-8">
+                  <ConfigPanel
+                    config={config}
+                    setConfig={setConfig}
+                    isRunning={summary.status === 'running'}
+                    onImportSitemap={handleImportRealSitemap}
+                  />
+                </div>
+
+                <div className="lg:col-span-4 flex flex-col justify-between space-y-4">
+                  <ControlBar
+                    summary={summary}
+                    onStart={handleStartCrawl}
+                    onImportSitemap={() => handleImportRealSitemap()}
+                    onPause={handlePauseCrawl}
+                    onResume={handleResumeCrawl}
+                    onReset={handleReset}
+                    onDownloadZip={handleDownloadZip}
+                    onDownloadCsv={handleDownloadCsv}
+                    onOpenFixAll={() => handleTriggerFixAll(false)}
+                    onOpenTransfer={() => setActiveTab('transfer')}
+                    hasResults={pages.length > 0}
+                    user={user}
+                    onOpenSubscriptionModal={handleOpenSubscription}
+                    onOpenAuthModal={() => handleOpenAuth('signup')}
+                  />
+                  <ProgressDashboard summary={summary} />
+                </div>
+              </div>
+            )}
+
+            {/* Live Crawl Progress Bar when actively crawling */}
+            {summary.status === 'running' && !showAdvancedCrawl && (
+              <ProgressDashboard summary={summary} />
+            )}
+
+            {/* Primary Workspace: Detailed Reporting Insights */}
+            <div id="reporting-insights-anchor">
+              <ReportingInsightsPanel
+                pages={pages}
+                summary={summary}
+                suggestions={suggestions}
+                fixAllSummary={fixAllSummary}
+                isFixing={isFixAllRunning}
+                fixProgress={fixAllProgress}
+                currentFixingUrl={currentFixingUrl}
+                onRunFixAll={() => handleTriggerFixAll(false)}
+                onInspectDiff={() => setIsFixAllModalOpen(true)}
+                onDownloadZip={handleDownloadZip}
+                onDownloadCsv={handleDownloadCsv}
+                onSelectPageAudit={(page) => setSelectedAuditPage(page)}
+                onSelectPageSchema={(page) => setSelectedSchemaPage(page)}
+                onOpenAllPages={() => setActiveTab('results')}
+                activeSubView={activeTertiaryTab}
+                onSubViewChange={(view) =>
+                  setTertiaryTabsByTool(prev => ({ ...prev, dashboard: view }))
+                }
+              />
+            </div>
 
             {/* Live Terminal Log Stream */}
             <LogStream
               logs={logs}
               onClearLogs={() => setLogs([])}
             />
-
-            {/* Compact Preview Table if pages exist */}
-            {pages.length > 0 && (
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-medium text-[#5f6368] uppercase tracking-wider">
-                    CRAWLED PAGES SNAPSHOT ({pages.length})
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('results')}
-                    className="text-xs font-medium text-[#1a73e8] hover:text-[#1557b0] hover:underline cursor-pointer"
-                  >
-                    View All {pages.length} Pages & Schemas →
-                  </button>
-                </div>
-
-                <ResultsTable
-                  pages={pages}
-                  onOpenSchema={(page) => setSelectedSchemaPage(page)}
-                  onOpenAudit={(page) => setSelectedAuditPage(page)}
-                  onOpenAiFix={(page) => setSelectedAuditPage(page)}
-                  onOpenHtml={(page) => setSelectedAuditPage(page)}
-                  onOpenFixAll={handleTriggerFixAll}
-                />
-              </div>
-            )}
           </div>
         )}
 
@@ -967,6 +1311,11 @@ export default function Home() {
               onOpenAiFix={(page) => setSelectedAuditPage(page)}
               onOpenHtml={(page) => setSelectedAuditPage(page)}
               onOpenFixAll={handleTriggerFixAll}
+              onImportSitemap={() => handleImportRealSitemap()}
+              activeSubView={activeTertiaryTab}
+              onSubViewChange={(view) =>
+                setTertiaryTabsByTool(prev => ({ ...prev, results: view }))
+              }
             />
           </div>
         )}
@@ -976,13 +1325,12 @@ export default function Home() {
           <div className="space-y-4 animate-in fade-in duration-150">
             <CodebaseManager
               onPushPageToCrawler={handlePushPageToCrawler}
-              onOpenSmtpModalForPage={(page) => {
-                setSelectedPageForSmtp(page);
-                setIsSmtpModalOpen(true);
-              }}
               onOpenAuditDrawer={(page) => setSelectedAuditPage(page)}
               onOpenSchemaModal={(page) => setSelectedSchemaPage(page)}
-              smtpConfig={smtpConfig}
+              activeSubView={activeTertiaryTab}
+              onSubViewChange={(view) =>
+                setTertiaryTabsByTool(prev => ({ ...prev, codebase: view }))
+              }
             />
           </div>
         )}
@@ -1009,6 +1357,10 @@ export default function Home() {
                 onSelectPage={(page) => setSelectedSchemaPage(page)}
                 onOpenAudit={(page) => setSelectedAuditPage(page)}
                 onOpenSchema={(page) => setSelectedSchemaPage(page)}
+                activeSubView={activeTertiaryTab}
+                onSubViewChange={(view) =>
+                  setTertiaryTabsByTool(prev => ({ ...prev, graph: view }))
+                }
               />
             )}
           </div>
@@ -1022,6 +1374,10 @@ export default function Home() {
               onOpenAudit={(page) => setSelectedAuditPage(page)}
               onOpenSchema={(page) => setSelectedSchemaPage(page)}
               onStartCrawl={handleStartCrawl}
+              activeSubView={activeTertiaryTab}
+              onSubViewChange={(view) =>
+                setTertiaryTabsByTool(prev => ({ ...prev, heatmap: view }))
+              }
             />
           </div>
         )}
@@ -1050,6 +1406,7 @@ export default function Home() {
                   const fresh = generateLinkSuggestions(pages);
                   setSuggestions(fresh);
                 }}
+                activeSubView={activeTertiaryTab}
               />
             )}
           </div>
@@ -1058,14 +1415,22 @@ export default function Home() {
         {/* TAB: Cognitive Orchestrator & ACE Hierarchy */}
         {activeTab === 'orchestrator' && (
           <div className="space-y-4 animate-in fade-in duration-150">
-            <OrchestratorView onOpenSuperAdminChat={() => setIsSuperAdminChatOpen(true)} />
+            <OrchestratorView
+              onOpenSuperAdminChat={() => setIsSuperAdminChatOpen(true)}
+              onNavigateToDashboard={() => setActiveTab('dashboard')}
+              onOpenSubscriptionModal={handleOpenSubscription}
+              activeSubView={activeTertiaryTab}
+              onSubViewChange={(view) =>
+                setTertiaryTabsByTool(prev => ({ ...prev, orchestrator: view }))
+              }
+            />
           </div>
         )}
 
         {/* TAB: CI/CD Pipeline & Automated Remediations */}
         {activeTab === 'cicd' && (
           <div className="space-y-4 animate-in fade-in duration-150">
-            <CicdPipelineView />
+            <CicdPipelineView activeSubView={activeTertiaryTab} />
           </div>
         )}
 
@@ -1075,6 +1440,62 @@ export default function Home() {
             <JsonIngestView
               onIngestPages={handleIngestPagesFromPayload}
               onNavigateToResults={() => setActiveTab('results')}
+              activeSubView={activeTertiaryTab}
+              onSubViewChange={(view) =>
+                setTertiaryTabsByTool(prev => ({ ...prev, payloads: view }))
+              }
+            />
+          </div>
+        )}
+
+        {/* TAB: Audit Data Transfer & Secured API Hub */}
+        {activeTab === 'transfer' && (
+          <div className="space-y-4 animate-in fade-in duration-150">
+            <DataTransferView
+              pages={pages}
+              summary={summary}
+              suggestions={suggestions}
+              baseUrl={config.base_url}
+              onStartCrawl={handleStartCrawl}
+              activeSubView={activeTertiaryTab}
+            />
+          </div>
+        )}
+
+        {/* TAB: AI Search (GEO) & Crawl Time Machine */}
+        {activeTab === 'geo-diff' && (
+          <div className="space-y-4 animate-in fade-in duration-150">
+            <GeoDiffView
+              pages={pages}
+              summary={summary}
+              baseUrl={config.base_url}
+              onOpenAudit={(page) => setSelectedAuditPage(page)}
+              onStartCrawl={handleStartCrawl}
+              activeSubView={activeTertiaryTab}
+              onSubViewChange={(view) =>
+                setTertiaryTabsByTool(prev => ({ ...prev, 'geo-diff': view }))
+              }
+            />
+          </div>
+        )}
+
+        {/* TAB: Executive Dossiers, Watchlist Monitor, Competitor Lab & 1-Yr License */}
+        {activeTab === 'executive' && (
+          <div className="space-y-4 animate-in fade-in duration-150">
+            <ExecutiveSuiteView
+              pages={pages}
+              summary={summary}
+              suggestions={suggestions}
+              baseUrl={config.base_url}
+              user={user}
+              onUpdateUser={(updatedUser) => saveStoredUser(updatedUser)}
+              onOpenSubscriptionModal={handleOpenSubscription}
+              onOpenAuthModal={() => handleOpenAuth('signup')}
+              onStartCrawl={handleStartCrawl}
+              activeSubView={activeTertiaryTab}
+              onSubViewChange={(view) =>
+                setTertiaryTabsByTool(prev => ({ ...prev, executive: view }))
+              }
             />
           </div>
         )}
@@ -1082,7 +1503,12 @@ export default function Home() {
         {/* TAB: Python Engine Specs & Architecture */}
         {activeTab === 'architecture' && (
           <div className="space-y-4 animate-in fade-in duration-150">
-            <ArchitectureExplorer />
+            <ArchitectureExplorer
+              activeSubView={activeTertiaryTab}
+              onSubViewChange={(view) =>
+                setTertiaryTabsByTool(prev => ({ ...prev, architecture: view }))
+              }
+            />
           </div>
         )}
 
@@ -1104,28 +1530,7 @@ export default function Home() {
               onOpenSubscriptionModal={handleOpenSubscription}
               onSelectPageAudit={(page) => setSelectedAuditPage(page)}
               onSelectPageSchema={(page) => setSelectedSchemaPage(page)}
-            />
-          </div>
-        )}
-
-        {/* TAB: Google Analytics 4 & Search Console */}
-        {activeTab === 'google' && (
-          <div className="space-y-4 animate-in fade-in duration-150">
-            <GoogleDataView pages={pages} onLog={addLog} />
-          </div>
-        )}
-
-        {/* TAB: SMTP Relay Manager & Email Alerts */}
-        {activeTab === 'smtp' && (
-          <div className="space-y-4 animate-in fade-in duration-150">
-            <SmtpRelayView
-              smtpConfig={smtpConfig}
-              onSaveConfig={(newConfig) => {
-                setSmtpConfig(newConfig);
-                addLog('INFO', `SMTP configuration saved (${newConfig.host}:${newConfig.port})`);
-              }}
-              pages={pages}
-              summary={summary}
+              activeSubView={activeTertiaryTab}
             />
           </div>
         )}
@@ -1175,6 +1580,10 @@ export default function Home() {
             <LogStream
               logs={logs}
               onClearLogs={() => setLogs([])}
+              activeSubView={activeTertiaryTab}
+              onSubViewChange={(view) =>
+                setTertiaryTabsByTool(prev => ({ ...prev, logs: view }))
+              }
             />
           </div>
         )}
@@ -1239,31 +1648,15 @@ export default function Home() {
         baseUrl={config.base_url}
       />
 
-      <SmtpManagerModal
-        isOpen={isSmtpModalOpen}
-        onClose={() => {
-          setIsSmtpModalOpen(false);
-          setSelectedPageForSmtp(null);
-        }}
-        smtpConfig={smtpConfig}
-        onSaveConfig={(newConfig) => {
-          setSmtpConfig(newConfig);
-          addLog('INFO', `SMTP configuration updated (Host: ${newConfig.host}:${newConfig.port})`);
-        }}
-        pages={pages}
-        summary={summary}
-        selectedPageForReport={selectedPageForSmtp}
-      />
-
       {/* Beta Tester Whitelist Manager Modal (Owner Only) */}
       <BetaTesterManagerModal
         isOpen={isBetaTesterModalOpen}
         onClose={() => setIsBetaTesterModalOpen(false)}
         currentUser={user}
-        onSimulateTesterSignIn={(email, name) => {
-          const simulated = signInWithGoogle({ email, name });
+        onSwitchTesterSession={(email, name) => {
+          const switched = signInWithGoogle({ email, name });
           setIsBetaTesterModalOpen(false);
-          addLog('SUCCESS', `Switched active session to Beta Tester: ${simulated.name} (${simulated.email})`);
+          addLog('SUCCESS', `Switched active session to Beta Tester: ${switched.name} (${switched.email})`);
         }}
       />
 
@@ -1279,7 +1672,7 @@ export default function Home() {
         }}
       />
 
-      {/* Subscription Paywall Modal ($20/month) */}
+      {/* 1-Year Single-Seat License & PAYG Credits Modal */}
       <SubscriptionModal
         isOpen={isSubscriptionModalOpen}
         onClose={() => setIsSubscriptionModalOpen(false)}
@@ -1287,7 +1680,14 @@ export default function Home() {
         onUpdateUser={(upgradedUser) => {
           saveStoredUser(upgradedUser);
           setIsSubscriptionModalOpen(false);
-          addLog('SUCCESS', '🎉 Upgraded to Pro Plan ($20/month)! Unlimited live crawling and data exports are now unlocked.');
+          if (upgradedUser.tier === 'annual') {
+            addLog(
+              'SUCCESS',
+              `1-Year Non-Exclusive License active (${upgradedUser.totalSeats ?? 1} seat${(upgradedUser.totalSeats ?? 1) === 1 ? '' : 's'}) — ${upgradedUser.licenseKey || 'ANNUAL'}.`
+            );
+          } else {
+            addLog('SUCCESS', `Account balance updated ($${(upgradedUser.balance ?? 0).toFixed(2)}).`);
+          }
         }}
         onRequireAuth={() => {
           setIsSubscriptionModalOpen(false);
@@ -1311,11 +1711,6 @@ export default function Home() {
         onSelectTab={(tab) => {
           setActiveTab(tab);
           setIsToolSwitcherOpen(false);
-        }}
-        onOpenSmtpModal={() => {
-          setIsToolSwitcherOpen(false);
-          setSelectedPageForSmtp(null);
-          setIsSmtpModalOpen(true);
         }}
         onOpenSuperAdminChat={() => {
           setIsToolSwitcherOpen(false);

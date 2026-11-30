@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Site Intelligence Platform — Pure HTML, CSS &amp; JS Edition</title>
+  <meta name="description" content="Enterprise SEO, AEO/GEO, Schema.org JSON-LD crawler, pixel-width SERP previewer, automated HTML remediation engine, Crawl Time Machine diff, and secured data transfer hub in pure HTML, CSS, and Vanilla JS.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand-section">
+        <div class="brand-icon" aria-hidden="true">SI</div>
+        <div>
+          <div class="brand-title">
+            <span>Site Intelligence Platform</span>
+            <span class="edition-tag">HTML · CSS · JS</span>
+          </div>
+          <p class="brand-subtitle">Zero-Dependency Search, Schema &amp; GEO Engineering Suite</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span class="status-indicator" id="engineStatusText">Ready</span>
+        <button type="button" class="btn btn-secondary" id="openHtmlAuditModalBtn">
+          Paste / Upload HTML
+        </button>
+        <button type="button" class="btn btn-secondary" id="downloadProjectZipBtn">
+          Download HTML Project (.zip)
+        </button>
+        <button type="button" class="btn btn-secondary" id="exportCsvBtn">
+          Export CSV
+        </button>
+        <button type="button" class="btn btn-success" id="fixAllHeaderBtn">
+          Auto-Fix All
+        </button>
+        <a href="/" class="btn btn-ghost">Next.js View</a>
+      </div>
+    </div>
+
+    <!-- Primary Tab Navigation -->
+    <nav class="nav-tabs" aria-label="Primary sections">
+      <button type="button" class="tab-btn active" data-tab="inventory">Audit Inventory</button>
+      <button type="button" class="tab-btn" data-tab="heatmap">SEO Heatmap</button>
+      <button type="button" class="tab-btn" data-tab="graph">Link Graph</button>
+      <button type="button" class="tab-btn" data-tab="fixer">Auto-Fix &amp; HTML Engine</button>
+      <button type="button" class="tab-btn" data-tab="geo-diff">AI Search (GEO) &amp; Time Machine</button>
+      <button type="button" class="tab-btn" data-tab="transfer">Data Transfer &amp; Secured API</button>
+      <button type="button" class="tab-btn" data-tab="cicd">CI/CD Gate &amp; JSON-LD</button>
+      <button type="button" class="tab-btn" data-tab="executive">Executive &amp; 1-Yr License</button>
+      <button type="button" class="tab-btn" data-tab="console">Console &amp; Project Files</button>
+    </nav>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="main-content">
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="toast-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- Crawl Target & Control Bar -->
+    <section class="surface-card control-bar" aria-label="Crawl target configuration">
+      <div class="control-grid">
+        <div class="field-group field-url">
+          <label for="sitemapInput" class="field-label">Target Sitemap or Domain URL</label>
+          <input
+            type="url"
+            id="sitemapInput"
+            class="input-field font-mono"
+            placeholder="https://holisticgrowthmarketing.com/sitemap.xml"
+            value="https://holisticgrowthmarketing.com/sitemap.xml"
+          >
+        </div>
+
+        <div class="field-group">
+          <label for="presetSelect" class="field-label">Workspace Preset</label>
+          <select id="presetSelect" class="input-field">
+            <option value="holistic">Holistic Growth Marketing</option>
+            <option value="jasongibson">Jason Gibson Dev Portfolio</option>
+            <option value="ecommerce">E-Commerce Storefront</option>
+            <option value="local">Beverly Hills Healthcare</option>
+          </select>
+        </div>
+
+        <div class="field-group field-compact">
+          <label for="maxPagesInput" class="field-label">Max Pages</label>
+          <input type="number" id="maxPagesInput" class="input-field tabular-nums" min="1" max="2500" value="150">
+        </div>
+
+        <div class="control-actions">
+          <button type="button" id="oneButtonFixAllBtn" class="btn btn-primary">
+            Fix All Issues Now
+          </button>
+          <button type="button" id="startCrawlBtn" class="btn btn-secondary">
+            Crawl Only
+          </button>
+          <button type="button" id="downloadAuditZipBtn" class="btn btn-secondary">
+            Audit ZIP
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top 5 KPI Metrics -->
+    <section class="metrics-grid" aria-label="Audit score overview">
+      <article class="surface-card metric-card">
+        <div class="metric-header">
+          <span class="metric-label">Composite Health</span>
+          <span class="metric-score" id="metricHealthScore">92%</span>
+        </div>
+        <div class="metric-value tabular-nums" id="totalPagesBadge">4 URLs</div>
+        <div class="progress-track">
+          <div class="progress-fill fill-blue" id="metricHealthTrack" style="width: 92%;"></div>
+        </div>
+      </article>
+
+      <article class="surface-card metric-card">
+        <div class="metric-header">
+          <span class="metric-label">Technical SEO</span>
+          <span class="metric-score" id="metricSeoScore">95%</span>
+        </div>
+        <div class="metric-value">Meta &amp; Canonical</div>
+        <div class="progress-track">
+          <div class="progress-fill fill-blue" id="metricSeoTrack" style="width: 95%;"></div>
+        </div>
+      </article>
+
+      <article class="surface-card metric-card">
+        <div class="metric-header">
+          <span class="metric-label">Schema.org Graph</span>
+          <span class="metric-score" id="metricSchemaScore">91%</span>
+        </div>
+        <div class="metric-value">JSON-LD Entities</div>
+        <div class="progress-track">
+          <div class="progress-fill fill-green" id="metricSchemaTrack" style="width: 91%;"></div>
+        </div>
+      </article>
+
+      <article class="surface-card metric-card">
+        <div class="metric-header">
+          <span class="metric-label">AEO / GEO Engine</span>
+          <span class="metric-score" id="metricAeoScore">88%</span>
+        </div>
+        <div class="metric-value">AI Citation Index</div>
+        <div class="progress-track">
+          <div class="progress-fill fill-amber" id="metricAeoTrack" style="width: 88%;"></div>
+        </div>
+      </article>
+
+      <article class="surface-card metric-card">
+        <div class="metric-header">
+          <span class="metric-label">Local Map Pack</span>
+          <span class="metric-score" id="metricLocalScore">84%</span>
+        </div>
+        <div class="metric-value">NAP &amp; GeoCoordinates</div>
+        <div class="progress-track">
+          <div class="progress-fill fill-green" id="metricLocalTrack" style="width: 84%;"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 1: REPORTING INSIGHTS & AUDIT INVENTORY -->
+    <section id="panel-inventory" class="view-panel">
+      <div class="surface-card section-card" id="reportingInsightsSection">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Detailed Reporting Insights</h2>
+            <p class="section-subtitle" id="insightsSummarySubtitle">Category-level diagnostic pass rates, repair lift, and structural advisories across all audited pages.</p>
+          </div>
+          <div class="toolbar-right">
+            <button type="button" id="insightsFixAllBtn" class="btn btn-primary btn-sm">Run Fix All</button>
+            <button type="button" id="insightsDownloadCleanZipBtn" class="btn btn-secondary btn-sm">Download Clean HTML ZIP</button>
+          </div>
+        </div>
+        <div class="insights-split">
+          <div id="insightsCategoryList" class="insights-list"></div>
+          <div id="insightsAdvisoryPanel" class="advisory-panel"></div>
+        </div>
+      </div>
+
+      <div class="surface-card table-card">
+        <div class="table-toolbar">
+          <div class="toolbar-left">
+            <input
+              type="text"
+              id="tableSearchInput"
+              class="input-field table-search"
+              placeholder="Search URLs, titles, descriptions, or schema types..."
+            >
+            <select id="issueFilterSelect" class="input-field select-auto">
+              <option value="ALL">All Pages</option>
+              <option value="HAS_ISSUES">Pages with Defects</option>
+              <option value="CLEAN">Flawless Pages</option>
+              <option value="SEO">SEO Deficiencies</option>
+              <option value="Schema">Schema Deficiencies</option>
+              <option value="AEO/GEO">AEO / GEO Deficiencies</option>
+              <option value="Local SEO">Local SEO Deficiencies</option>
+              <option value="Accessibility">Accessibility Issues</option>
+            </select>
+          </div>
+          <div class="toolbar-meta">
+            <span id="totalIssuesCount" class="tabular-nums">0 issues detected</span>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>URL Address</th>
+                <th>Document Title</th>
+                <th>Schema Type</th>
+                <th class="text-right">Health Score</th>
+                <th class="text-right">Defects</th>
+                <th class="text-right">Inlinks</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pagesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SEO HEATMAP -->
+    <section id="panel-heatmap" class="view-panel" hidden>
+      <div class="surface-card section-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Visual SEO &amp; Audit Density Heatmap</h2>
+            <p class="section-subtitle">Click any page tile to inspect pixel-width SERP rendering, SEO findings, and schema graph.</p>
+          </div>
+          <div class="toolbar-right">
+            <label for="heatmapMetricSelect" class="sr-only">Heatmap metric</label>
+            <select id="heatmapMetricSelect" class="input-field select-auto">
+              <option value="comprehensiveScore">Lens: Composite Health Score</option>
+              <option value="seoScore">Lens: Technical SEO Score</option>
+              <option value="schemaScore">Lens: Schema.org Coverage</option>
+              <option value="aeoScore">Lens: AEO / GEO Readiness</option>
+              <option value="inlinksCount">Lens: Internal Inlinks</option>
+            </select>
+          </div>
+        </div>
+        <div id="heatmapGrid" class="heatmap-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: INTERACTIVE LINK GRAPH -->
+    <section id="panel-graph" class="view-panel" hidden>
+      <div class="surface-card section-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Interactive Internal Link Topology</h2>
+            <p class="section-subtitle">Force-directed HTML5 Canvas graph showing link equity, clusters, and orphan URLs. Drag or click any node to inspect.</p>
+          </div>
+          <div class="graph-controls">
+            <div class="legend-strip">
+              <span class="legend-item"><i class="dot dot-blue"></i>WebPage</span>
+              <span class="legend-item"><i class="dot dot-purple"></i>TechArticle</span>
+              <span class="legend-item"><i class="dot dot-green"></i>Service</span>
+              <span class="legend-item"><i class="dot dot-amber"></i>LocalBusiness</span>
+              <span class="legend-item"><i class="dot dot-red"></i>Critical (&lt;60)</span>
+            </div>
+            <button type="button" id="resetGraphLayoutBtn" class="btn btn-secondary">Reset Physics</button>
+          </div>
+        </div>
+        <div class="graph-stats-bar" id="graphStatsBar"></div>
+        <div class="canvas-container">
+          <canvas id="linkGraphCanvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AUTO-FIX & CLEAN HTML ENGINE -->
+    <section id="panel-fixer" class="view-panel" hidden>
+      <div class="surface-card section-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Automated HTML &amp; Schema Remediation Engine</h2>
+            <p class="section-subtitle">Repairs title lengths, meta descriptions, self-referencing canonicals, single H1 hierarchy, missing image alt text, OpenGraph tags, and JSON-LD blocks in pure Vanilla JS.</p>
+          </div>
+          <div class="toolbar-right">
+            <button type="button" id="runFixEngineBtn" class="btn btn-success">Run Auto-Fix on All Pages</button>
+            <button type="button" id="downloadFixedZipBtn" class="btn btn-primary" disabled>Download Clean HTML (.zip)</button>
+          </div>
+        </div>
+
+        <div id="fixerEmptyState" class="empty-inline">
+          Click <strong>Run Auto-Fix on All Pages</strong> to synthesize clean, production-ready HTML files and inspect per-page changes.
+        </div>
+
+        <div id="fixerWorkspace" class="split-workspace" hidden>
+          <div class="fixer-sidebar">
+            <div class="sidebar-label">Repaired Pages</div>
+            <div id="fixerPageList" class="fixer-page-list"></div>
+          </div>
+          <div class="fixer-detail">
+            <div class="fixer-detail-header">
+              <div>
+                <h3 id="fixerSelectedUrl" class="font-mono text-sm"></h3>
+                <div id="fixerAppliedList" class="fixer-applied-tags"></div>
+              </div>
+              <button type="button" id="downloadSingleFixedHtmlBtn" class="btn btn-secondary">Download .html</button>
+            </div>
+            <div class="code-compare-grid">
+              <div>
+                <div class="code-pane-label">Original HTML Snapshot</div>
+                <pre id="fixerOriginalHtml" class="code-block"></pre>
+              </div>
+              <div>
+                <div class="code-pane-label">Clean Remediated HTML</div>
+                <pre id="fixerCleanHtml" class="code-block code-block-clean"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: AI SEARCH (GEO) & CRAWL TIME MACHINE -->
+    <section id="panel-geo-diff" class="view-panel" hidden>
+      <div class="kpi-strip-4" id="geoKpiStrip"></div>
+
+      <div class="two-col-grid">
+        <!-- llms.txt Synthesizer -->
+        <article class="surface-card section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Generated llms.txt Corpus</h2>
+              <p class="section-subtitle">Deploy at domain root (/llms.txt) for LLM agents &amp; AI Overviews.</p>
+            </div>
+            <div class="segmented-control">
+              <button type="button" class="seg-btn active" data-llms-mode="concise">llms.txt</button>
+              <button type="button" class="seg-btn" data-llms-mode="full">llms-full.txt</button>
+            </div>
+          </div>
+          <pre id="llmsPreviewCode" class="code-block code-tall"></pre>
+          <div class="action-row">
+            <button type="button" id="copyLlmsBtn" class="btn btn-secondary">Copy Corpus</button>
+            <button type="button" id="downloadLlmsBtn" class="btn btn-primary">Download File</button>
+          </div>
+        </article>
+
+        <!-- Live AI Bot Policy Check -->
+        <article class="surface-card section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Live AI Crawler Access Policy</h2>
+              <p class="section-subtitle">Inspect robots.txt directives for GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot &amp; Google.</p>
+            </div>
+            <button type="button" id="checkRobotsBtn" class="btn btn-primary">Check Live robots.txt</button>
+          </div>
+          <div id="robotsOutputArea" class="robots-area">
+            Click <strong>Check Live robots.txt</strong> to inspect AI search crawler permissions on the active domain.
+          </div>
+        </article>
+      </div>
+
+      <!-- Crawl Time Machine (Before / After Snapshot Diff) -->
+      <section class="surface-card section-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Crawl Time Machine — Snapshot Regression Diff</h2>
+            <p class="section-subtitle">Save crawl baselines in browser storage before deploys or Auto-Fix runs to track exact URL-level deltas.</p>
+          </div>
+          <div class="toolbar-right">
+            <input type="text" id="snapshotLabelInput" class="input-field select-auto" placeholder="Baseline label (e.g. Pre-Fix)">
+            <button type="button" id="saveSnapshotBtn" class="btn btn-primary">Save Baseline Snapshot</button>
+          </div>
+        </div>
+
+        <div id="diffSelectorsRow" class="two-col-grid" hidden>
+          <div class="field-group">
+            <label for="diffBaselineSelect" class="field-label">Baseline (Before)</label>
+            <select id="diffBaselineSelect" class="input-field"></select>
+          </div>
+          <div class="field-group">
+            <label for="diffTargetSelect" class="field-label">Compare Against (After)</label>
+            <select id="diffTargetSelect" class="input-field"></select>
+          </div>
+        </div>
+
+        <div id="diffSummaryStrip" class="kpi-strip-5" hidden></div>
+        <div id="diffTableContainer"></div>
+      </section>
+    </section>
+
+    <!-- TAB 6: DATA TRANSFER & SECURED API HUB -->
+    <section id="panel-transfer" class="view-panel" hidden>
+      <div class="surface-card section-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Direct Data &amp; File Bundle Exports</h2>
+            <p class="section-subtitle">Instant browser-side exports or server-backed secured API transfers with scoped secret verification.</p>
+          </div>
+          <div class="toolbar-right">
+            <button type="button" id="transferExportJsonBtn" class="btn btn-secondary">Export JSON</button>
+            <button type="button" id="transferExportCsvBtn" class="btn btn-secondary">Export CSV</button>
+            <button type="button" id="transferExportLlmsBtn" class="btn btn-secondary">Download llms.txt</button>
+            <button type="button" id="transferExportZipBtn" class="btn btn-primary">Download Audit ZIP</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col-grid">
+        <!-- Secured Pull Endpoint -->
+        <article class="surface-card section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Secured Pull Endpoint (With Secret)</h2>
+              <p class="section-subtitle">Stage current audit data behind a scrypt-hashed secret so external apps can pull JSON, files, CSV, llms.txt, or ZIP.</p>
+            </div>
+          </div>
+
+          <div class="two-col-grid compact-grid">
+            <div class="field-group">
+              <label for="transferTtlSelect" class="field-label">Expiration Window</label>
+              <select id="transferTtlSelect" class="input-field">
+                <option value="60">1 Hour</option>
+                <option value="1440" selected>24 Hours</option>
+                <option value="4320">3 Days</option>
+                <option value="10080">7 Days</option>
+              </select>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="transferIncludeHtmlCheck">
+              <span>Include scraped raw HTML bodies</span>
+            </label>
+          </div>
+
+          <button type="button" id="stageTransferBtn" class="btn btn-primary btn-full">
+            Stage Audit Package &amp; Generate Secret
+          </button>
+
+          <div id="stagedResultBox" class="staged-box" hidden>
+            <div class="staged-meta">
+              <span id="stagedIdLabel" class="font-mono"></span>
+              <span id="stagedExpiresLabel" class="tabular-nums"></span>
+            </div>
+            <div class="secret-box">
+              <div class="secret-header">
+                <span>Scoped Access Secret</span>
+                <button type="button" id="copySecretBtn" class="btn-link">Copy Secret</button>
+              </div>
+              <div id="stagedSecretValue" class="font-mono break-all"></div>
+            </div>
+
+            <div class="snippet-controls">
+              <div class="segmented-control">
+                <button type="button" class="seg-btn active" data-pull-fmt="json">JSON</button>
+                <button type="button" class="seg-btn" data-pull-fmt="files">FILES</button>
+                <button type="button" class="seg-btn" data-pull-fmt="zip">ZIP</button>
+                <button type="button" class="seg-btn" data-pull-fmt="csv">CSV</button>
+                <button type="button" class="seg-btn" data-pull-fmt="llms">LLMS</button>
+              </div>
+              <div class="segmented-control">
+                <button type="button" class="seg-btn active" data-code-lang="curl">cURL</button>
+                <button type="button" class="seg-btn" data-code-lang="node">Node</button>
+                <button type="button" class="seg-btn" data-code-lang="python">Python</button>
+              </div>
+            </div>
+
+            <pre id="transferSnippetCode" class="code-block"></pre>
+            <div class="action-row">
+              <button type="button" id="copySnippetBtn" class="btn btn-secondary">Copy Snippet</button>
+              <button type="button" id="testPullBtn" class="btn btn-secondary">Test Live Auth Pull</button>
+            </div>
+            <pre id="testPullOutput" class="code-block" hidden></pre>
+          </div>
+        </article>
+
+        <!-- Outbound Webhook Push -->
+        <article class="surface-card section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Push Audit Data to External App</h2>
+              <p class="section-subtitle">Deliver HMAC-SHA256 signed JSON, a virtual files dictionary, or Base64 ZIP to an external webhook URL.</p>
+            </div>
+          </div>
+
+          <form id="webhookPushForm" class="stack-form">
+            <div class="field-group">
+              <label for="webhookUrlInput" class="field-label">Destination Webhook URL</label>
+              <input type="url" id="webhookUrlInput" class="input-field" required placeholder="https://api.yourapp.com/webhooks/site-audit">
+            </div>
+
+            <div class="two-col-grid compact-grid">
+              <div class="field-group">
+                <label for="webhookFormatSelect" class="field-label">Payload Format</label>
+                <select id="webhookFormatSelect" class="input-field">
+                  <option value="json">Structured Audit JSON</option>
+                  <option value="files">Files Map JSON</option>
+                  <option value="zip-base64">Base64 ZIP Bundle</option>
+                  <option value="multipart-zip">Multipart Binary ZIP</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="webhookSecretInput" class="field-label">Signing Secret (Optional)</label>
+                <input type="password" id="webhookSecretInput" class="input-field" placeholder="Shared secret for HMAC-SHA256">
+              </div>
+            </div>
+
+            <button type="submit" id="pushWebhookBtn" class="btn btn-dark btn-full">Send Audit Package Now</button>
+          </form>
+          <pre id="webhookPushResult" class="code-block" hidden></pre>
+        </article>
+      </div>
+
+      <!-- Active Staged Endpoints Table -->
+      <section class="surface-card table-card">
+        <div class="table-toolbar">
+          <div>
+            <h3 class="section-title">Active Staged Endpoints</h3>
+            <p class="section-subtitle">Manage scoped Bearer endpoints stored on the API host.</p>
+          </div>
+          <button type="button" id="refreshTransfersBtn" class="btn btn-secondary">Refresh</button>
+        </div>
+        <div id="stagedTransfersContainer" class="table-wrapper"></div>
+      </section>
+    </section>
+
+    <!-- TAB 7: CI/CD QUALITY GATE & JSON-LD ENGINE -->
+    <section id="panel-cicd" class="view-panel" hidden>
+      <div class="two-col-grid">
+        <!-- Live CI Quality Gate -->
+        <article class="surface-card section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Live Staging CI/CD Quality Gate</h2>
+              <p class="section-subtitle">Enforce SEO and Schema thresholds before production rollout via POST /api/crawl/ci-gate.</p>
+            </div>
+          </div>
+
+          <form id="ciGateForm" class="stack-form">
+            <div class="field-group">
+              <label for="ciTargetInput" class="field-label">Staging Sitemap or URL</label>
+              <input type="url" id="ciTargetInput" class="input-field font-mono" value="https://holisticgrowthmarketing.com/sitemap.xml" required>
+            </div>
+
+            <div class="two-col-grid compact-grid">
+              <div class="field-group">
+                <label for="ciMinScoreInput" class="field-label">Minimum Health Score</label>
+                <input type="number" id="ciMinScoreInput" class="input-field tabular-nums" min="0" max="100" value="80">
+              </div>
+              <div class="field-group">
+                <label for="ciMaxCriticalInput" class="field-label">Max Critical Issues</label>
+                <input type="number" id="ciMaxCriticalInput" class="input-field tabular-nums" min="0" max="100" value="0">
+              </div>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="ciRequireCanonicalCheck" checked>
+              <span>Fail build if any page is missing a canonical tag</span>
+            </label>
+
+            <button type="submit" id="runCiGateBtn" class="btn btn-primary btn-full">Run Live CI/CD Quality Gate</button>
+          </form>
+
+          <div id="ciGateResultBox" class="ci-result" hidden></div>
+        </article>
+
+        <!-- Unified @graph JSON-LD Synthesizer -->
+        <article class="surface-card section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Unified Site-Wide @graph JSON-LD Engine</h2>
+              <p class="section-subtitle">Connected Organization, WebSite, and page entity graph synthesized in pure JS.</p>
+            </div>
+            <div class="toolbar-right">
+              <button type="button" id="copyGraphJsonBtn" class="btn btn-secondary">Copy JSON-LD</button>
+              <button type="button" id="downloadGraphJsonBtn" class="btn btn-primary">Download .jsonld</button>
+            </div>
+          </div>
+          <pre id="siteGraphJsonOutput" class="code-block code-tall"></pre>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 8: EXECUTIVE DOSSIER, COMPETITOR LAB & 1-YEAR SINGLE-SEAT LICENSE -->
+    <section id="panel-executive" class="view-panel" hidden>
+      <div class="two-col-grid">
+        <!-- White-Label Executive Dossier -->
+        <article class="surface-card section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Executive Audit Dossier (.html / Print PDF)</h2>
+              <p class="section-subtitle">Generates a white-label client report with composite KPIs, 30/60/90-day remediation roadmap, and priority page inventory.</p>
+            </div>
+          </div>
+
+          <div class="stack-form">
+            <div class="field-group">
+              <label for="execOrgInput" class="field-label">Agency / Organization Name</label>
+              <input type="text" id="execOrgInput" class="input-field" value="Holistic Growth Intelligence">
+            </div>
+            <div class="two-col-grid compact-grid">
+              <div class="field-group">
+                <label for="execClientInput" class="field-label">Client / Domain Title</label>
+                <input type="text" id="execClientInput" class="input-field" placeholder="clientdomain.com">
+              </div>
+              <div class="field-group">
+                <label for="execAuthorInput" class="field-label">Prepared By</label>
+                <input type="text" id="execAuthorInput" class="input-field" value="Technical SEO Lead">
+              </div>
+            </div>
+            <div class="action-row">
+              <button type="button" id="downloadExecDossierBtn" class="btn btn-primary">Download Executive Dossier (.html)</button>
+              <button type="button" id="printExecDossierBtn" class="btn btn-secondary">Print / Save as PDF</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- 1-Year Single-Seat Non-Exclusive License & Fold-In Seats -->
+        <article class="surface-card section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">1-Year Non-Exclusive Single-Seat License</h2>
+              <p class="section-subtitle">Base subscription: $240/year for 365 days &amp; 1 seat. Extra seats (+$90/yr/seat) can be folded into your annual package at request.</p>
+            </div>
+          </div>
+
+          <div class="kpi-strip-4" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="kpi-box">
+              <div class="kpi-box-label">License Status</div>
+              <div class="kpi-box-val" id="htmlLicenseStatusText" style="font-size: 0.95rem;">Trial Mode</div>
+              <div class="kpi-box-sub" id="htmlLicenseKeyText">No annual key issued</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-box-label">Seat Package</div>
+              <div class="kpi-box-val" id="htmlLicenseSeatsText" style="font-size: 0.95rem;">1 Seat ($240/yr)</div>
+              <div class="kpi-box-sub">Non-exclusive · 365 days</div>
+            </div>
+          </div>
+
+          <form id="htmlSeatFoldForm" class="stack-form">
+            <div class="two-col-grid compact-grid">
+              <div class="field-group">
+                <label for="htmlLicenseEmailInput" class="field-label">License Holder Email *</label>
+                <input type="email" id="htmlLicenseEmailInput" class="input-field" required placeholder="lead@company.com">
+              </div>
+              <div class="field-group">
+                <label for="htmlExtraSeatsInput" class="field-label">Extra Seats (+$90/yr/seat)</label>
+                <input type="number" id="htmlExtraSeatsInput" class="input-field tabular-nums" min="0" max="50" value="1">
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="htmlSeatAssigneesInput" class="field-label">Team Emails for Folded Seats (Comma-Separated)</label>
+              <input type="text" id="htmlSeatAssigneesInput" class="input-field" placeholder="analyst@company.com, ops@company.com">
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="htmlAutoFoldCheck" checked>
+              <span>Fold extra seats directly into 1-year package now (<strong id="htmlFoldedTotalPreview">$330/yr</strong>)</span>
+            </label>
+
+            <div class="action-row">
+              <button type="submit" id="htmlActivateFoldBtn" class="btn btn-primary">Submit Seat Fold-In / Activate 1-Yr</button>
+              <button type="button" id="htmlDownloadCertBtn" class="btn btn-secondary">Download Certificate (.json)</button>
+            </div>
+          </form>
+          <pre id="htmlLicenseResultBox" class="code-block" hidden></pre>
+        </article>
+      </div>
+
+      <!-- Competitor Gap & Redirect Chain Lab -->
+      <section class="surface-card section-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Live Competitor Gap &amp; Redirect Hop Analyzer</h2>
+            <p class="section-subtitle">Benchmarks your URL live against competitors via POST /api/crawl/compare (redirect hops, HSTS/robots headers, schema gaps &amp; word delta).</p>
+          </div>
+        </div>
+
+        <form id="htmlCompareForm" class="stack-form">
+          <div class="two-col-grid compact-grid">
+            <div class="field-group">
+              <label for="htmlCompareTargetInput" class="field-label">Target URL *</label>
+              <input type="url" id="htmlCompareTargetInput" class="input-field font-mono" required placeholder="https://holisticgrowthmarketing.com">
+            </div>
+            <div class="field-group">
+              <label for="htmlCompareCompInput" class="field-label">Competitor URL (Optional)</label>
+              <input type="url" id="htmlCompareCompInput" class="input-field font-mono" placeholder="https://competitor.com">
+            </div>
+          </div>
+          <div class="action-row">
+            <button type="submit" id="htmlRunCompareBtn" class="btn btn-dark">Run Benchmark &amp; Redirect Check</button>
+          </div>
+        </form>
+        <div id="htmlCompareOutput" class="table-wrapper" hidden></div>
+      </section>
+    </section>
+
+    <!-- TAB 9: CONSOLE & HTML PROJECT FILES -->
+    <section id="panel-console" class="view-panel" hidden>
+      <div class="surface-card section-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Execution Console &amp; Event Log</h2>
+            <p class="section-subtitle">Real-time crawl events, local HTML DOM parsing telemetry, and API transfer diagnostics.</p>
+          </div>
+          <button type="button" id="clearConsoleBtn" class="btn btn-secondary">Clear Console</button>
+        </div>
+        <div class="terminal-card" id="terminalConsole">
+          <div class="terminal-line terminal-success">[SYSTEM] Site Intelligence Platform initialized in Pure HTML, CSS &amp; Vanilla JS mode.</div>
+          <div class="terminal-line">[INFO] Built-in pure JS modules: DOMParser auditor, HTML fixer, Canvas SERP pixel meter, Stored-ZIP encoder, and localStorage Time Machine.</div>
+        </div>
+      </div>
+
+      <div class="surface-card section-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Standalone HTML / CSS / JS Project Files</h2>
+            <p class="section-subtitle">Zero build step required. Open index.html directly or bundle the full source archive in pure JS.</p>
+          </div>
+          <button type="button" id="downloadProjectZipBtn2" class="btn btn-primary">Download Standalone Project (.zip)</button>
+        </div>
+
+        <pre class="code-block">site-intelligence-html/
+├── index.html       # Full multi-view semantic HTML5 application workspace
+├── styles.css       # Enterprise CSS3 design system (tabular metrics, grid, modals)
+├── app.js           # DOMParser crawler, SERP Canvas meter, HTML fixer, GEO/Diff &amp; ZIP encoder
+├── link_graph.js    # HTML5 Canvas force-directed internal link graph physics engine
+└── server.py        # Optional zero-dependency Python 3 stdlib static + REST backend</pre>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Page Inspector Modal (Audit + Live Canvas SERP Preview + JSON-LD + Fixed HTML) -->
+  <div class="modal-overlay" id="auditDrawerModal" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="modal-content modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="drawerTitle" class="modal-title">Page Inspector</h3>
+          <p id="drawerUrl" class="modal-url font-mono"></p>
+        </div>
+        <button type="button" class="btn btn-secondary" data-close-modal aria-label="Close modal">Close</button>
+      </div>
+
+      <div class="drawer-tabs">
+        <button type="button" class="drawer-tab active" data-drawer-tab="findings">Audit Findings</button>
+        <button type="button" class="drawer-tab" data-drawer-tab="serp">SERP &amp; Social Preview</button>
+        <button type="button" class="drawer-tab" data-drawer-tab="schema">JSON-LD Schema</button>
+        <button type="button" class="drawer-tab" data-drawer-tab="html">Clean HTML Diff</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Drawer Pane 1: Findings -->
+        <div id="drawer-pane-findings" class="drawer-pane">
+          <div class="drawer-metrics-grid">
+            <div class="mini-stat">
+              <div class="mini-stat-label">Health Score</div>
+              <div class="mini-stat-value tabular-nums" id="drawerScore">96%</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-label">Word Count</div>
+              <div class="mini-stat-value tabular-nums" id="drawerWordCount">0</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-label">Load Latency</div>
+              <div class="mini-stat-value tabular-nums" id="drawerLoadTime">0ms</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-label">Canonical Tag</div>
+              <div class="mini-stat-value font-mono truncate" id="drawerCanonical">-</div>
+            </div>
+          </div>
+
+          <div class="detail-field">
+            <div class="field-label">Meta Description</div>
+            <div id="drawerDesc" class="detail-box"></div>
+          </div>
+
+          <div class="section-header" style="padding-bottom: 0.5rem; margin-bottom: 0.75rem;">
+            <h4 class="detail-heading" style="margin: 0;">Diagnostic Findings &amp; Automated Repairs</h4>
+            <button type="button" id="drawerFixPageBtn" class="btn btn-success btn-sm">Fix This Page</button>
+          </div>
+          <div id="drawerIssuesList"></div>
+        </div>
+
+        <!-- Drawer Pane 2: Pixel-Width SERP & Social Card Preview -->
+        <div id="drawer-pane-serp" class="drawer-pane" hidden>
+          <div class="two-col-grid compact-grid">
+            <div class="field-group">
+              <label for="serpTitleInput" class="field-label">Live SERP Title Sandbox (Google max ~580px)</label>
+              <input type="text" id="serpTitleInput" class="input-field">
+              <div class="pixel-meter-bar">
+                <div class="progress-track"><div id="serpTitleBar" class="progress-fill fill-blue"></div></div>
+                <div id="serpTitleReadout" class="pixel-readout tabular-nums"></div>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="serpDescInput" class="field-label">Live Meta Description Sandbox (Google max ~920px)</label>
+              <input type="text" id="serpDescInput" class="input-field">
+              <div class="pixel-meter-bar">
+                <div class="progress-track"><div id="serpDescBar" class="progress-fill fill-green"></div></div>
+                <div id="serpDescReadout" class="pixel-readout tabular-nums"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="serp-previews-grid">
+            <div>
+              <div class="code-pane-label">Google Desktop SERP Simulation</div>
+              <div class="serp-card serp-desktop">
+                <div class="serp-breadcrumb font-mono" id="serpDesktopBreadcrumb"></div>
+                <div class="serp-title-link" id="serpDesktopTitle"></div>
+                <div class="serp-snippet" id="serpDesktopDesc"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="code-pane-label">Google Mobile SERP Simulation</div>
+              <div class="serp-card serp-mobile">
+                <div class="serp-breadcrumb font-mono" id="serpMobileBreadcrumb"></div>
+                <div class="serp-title-link" id="serpMobileTitle"></div>
+                <div class="serp-snippet" id="serpMobileDesc"></div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="code-pane-label">OpenGraph Social Share Card</div>
+            <div class="og-card">
+              <div class="og-domain font-mono" id="ogPreviewDomain"></div>
+              <div class="og-title" id="ogPreviewTitle"></div>
+              <div class="og-desc" id="ogPreviewDesc"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Drawer Pane 3: JSON-LD Schema -->
+        <div id="drawer-pane-schema" class="drawer-pane" hidden>
+          <div class="action-row" style="margin-bottom: 0.75rem;">
+            <button type="button" id="copyDrawerSchemaBtn" class="btn btn-secondary">Copy JSON-LD</button>
+          </div>
+          <pre id="drawerSchemaOutput" class="code-block code-tall"></pre>
+        </div>
+
+        <!-- Drawer Pane 4: Repaired Clean HTML -->
+        <div id="drawer-pane-html" class="drawer-pane" hidden>
+          <div class="action-row" style="margin-bottom: 0.75rem;">
+            <button type="button" id="copyDrawerHtmlBtn" class="btn btn-secondary">Copy Clean HTML</button>
+            <button type="button" id="downloadDrawerHtmlBtn" class="btn btn-primary">Download Clean .html</button>
+          </div>
+          <pre id="drawerFixedHtmlOutput" class="code-block code-tall"></pre>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="drawerFixPageBtn" class="btn btn-success">Auto-Fix This Page</button>
+        <button type="button" class="btn btn-secondary" data-close-modal>Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paste / Upload Local HTML Audit Modal -->
+  <div class="modal-overlay" id="localHtmlModal" role="dialog" aria-modal="true" aria-labelledby="localHtmlModalTitle">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="localHtmlModalTitle" class="modal-title">Client-Side HTML DOM Audit</h3>
+        <button type="button" class="btn btn-secondary" data-close-modal>Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="stack-form">
+          <div class="field-group">
+            <label for="localHtmlUrlInput" class="field-label">Simulated Page URL</label>
+            <input type="url" id="localHtmlUrlInput" class="input-field font-mono" value="https://example.com/landing-page">
+          </div>
+          <div class="field-group">
+            <label for="localHtmlFileInput" class="field-label">Upload .html File (Optional)</label>
+            <input type="file" id="localHtmlFileInput" class="input-field" accept=".html,.htm,text/html">
+          </div>
+          <div class="field-group">
+            <label for="localHtmlContentInput" class="field-label">Or Paste Raw HTML Markup</label>
+            <textarea id="localHtmlContentInput" class="input-field font-mono" rows="10" placeholder="<!DOCTYPE html><html><head><title>...</title></head><body>...</body></html>"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+        <button type="button" id="runLocalHtmlAuditBtn" class="btn btn-primary">Parse &amp; Audit HTML</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="link_graph.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

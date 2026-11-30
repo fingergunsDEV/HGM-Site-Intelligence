@@ -37,6 +37,7 @@ interface RemediationCenterViewProps {
   onOpenSubscriptionModal: (reason: 'export' | 'copy' | 'limit' | 'general') => void;
   onSelectPageAudit: (page: PageMetadata) => void;
   onSelectPageSchema: (page: PageMetadata) => void;
+  activeSubView?: string;
 }
 
 export function RemediationCenterView({
@@ -53,9 +54,10 @@ export function RemediationCenterView({
   user,
   onOpenSubscriptionModal,
   onSelectPageAudit,
-  onSelectPageSchema
+  onSelectPageSchema,
+  activeSubView
 }: RemediationCenterViewProps) {
-  const [selectedIssueCategory, setSelectedIssueCategory] = useState<string>('all');
+  const selectedIssueCategory = activeSubView || 'all';
   const isPro = isUserFeatureUnlocked(user);
 
   // Calculate statistics across all pages
@@ -157,10 +159,16 @@ export function RemediationCenterView({
       {/* Metrics & Issue Overview Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-lg border border-[#dadce0] space-y-1">
-          <div className="text-xs font-medium text-[#5f6368]">Total Pages</div>
-          <div className="text-2xl font-semibold text-[#202124]">{totalPages}</div>
-          <div className="text-[11px] text-[#5f6368]">
-            {pagesWithIssues.length} require HTML remediation
+          <div className="text-xs font-medium text-[#5f6368]">
+            {fixAllSummary ? 'Health Score Lift' : 'Total Pages'}
+          </div>
+          <div className="text-2xl font-semibold text-[#202124] font-mono tabular-nums">
+            {fixAllSummary ? `${fixAllSummary.overallHealthScoreBefore}% → ${fixAllSummary.overallHealthScoreAfter}%` : totalPages}
+          </div>
+          <div className="text-[11px] text-[#5f6368] font-mono tabular-nums">
+            {fixAllSummary
+              ? `${fixAllSummary.totalIssuesFixed} automated repairs across ${totalPages} pages`
+              : `${pagesWithIssues.length} require HTML remediation`}
           </div>
         </div>
 
@@ -169,8 +177,10 @@ export function RemediationCenterView({
             <AlertTriangle className="w-3.5 h-3.5" />
             Critical Defects
           </div>
-          <div className="text-2xl font-semibold text-[#c5221f]">{criticalCount}</div>
-          <div className="text-[11px] text-[#c5221f]/80">Missing H1, empty titles, 4xx/5xx</div>
+          <div className="text-2xl font-semibold text-[#c5221f] font-mono tabular-nums">{criticalCount}</div>
+          <div className="text-[11px] text-[#c5221f]/80">
+            {fixAllSummary ? `${fixAllSummary.criticalIssuesResolved} resolved in last run` : 'Missing H1, empty titles, 4xx/5xx'}
+          </div>
         </div>
 
         <div className="bg-white p-4 rounded-lg border border-[#feefc3] space-y-1 bg-[#fef7e0]/20">
@@ -178,8 +188,10 @@ export function RemediationCenterView({
             <AlertTriangle className="w-3.5 h-3.5" />
             Warnings
           </div>
-          <div className="text-2xl font-semibold text-[#b06000]">{warningCount}</div>
-          <div className="text-[11px] text-[#b06000]/80">Missing ALT tags, description length</div>
+          <div className="text-2xl font-semibold text-[#b06000] font-mono tabular-nums">{warningCount}</div>
+          <div className="text-[11px] text-[#b06000]/80">
+            {fixAllSummary ? `${fixAllSummary.warningIssuesResolved} resolved in last run` : 'Missing ALT tags, description length'}
+          </div>
         </div>
 
         <div className="bg-white p-4 rounded-lg border border-[#ceead6] space-y-1 bg-[#e6f4ea]/20">
@@ -187,10 +199,10 @@ export function RemediationCenterView({
             <ShieldCheck className="w-3.5 h-3.5" />
             Remediated Schemas
           </div>
-          <div className="text-2xl font-semibold text-[#137333]">
+          <div className="text-2xl font-semibold text-[#137333] font-mono tabular-nums">
             {summary.schemasGeneratedCount}
           </div>
-          <div className="text-[11px] text-[#137333]/80">JSON-LD entities synthesized</div>
+          <div className="text-[11px] text-[#137333]/80">JSON-LD @graph entities validated</div>
         </div>
       </div>
 
@@ -342,7 +354,23 @@ export function RemediationCenterView({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#f1f3f4]">
-              {pages.map((page, idx) => {
+              {pages
+                .filter((page) => {
+                  if (selectedIssueCategory === 'title') {
+                    return !page.title || page.title.length < 30 || page.title.length > 65 || !page.metaDescription || page.metaDescription.length < 70 || page.metaDescription.length > 160;
+                  }
+                  if (selectedIssueCategory === 'headings') {
+                    return !page.h1 || page.h1.length === 0 || page.h1.length > 1;
+                  }
+                  if (selectedIssueCategory === 'alt') {
+                    return (page.imagesWithoutAlt || 0) > 0;
+                  }
+                  if (selectedIssueCategory === 'canonical') {
+                    return !page.canonicalUrl || !page.schemaValid;
+                  }
+                  return true;
+                })
+                .map((page, idx) => {
                 const pageCrit = page.issues?.filter(i => i.type === 'critical').length || 0;
                 const pageWarn = page.issues?.filter(i => i.type === 'warning').length || 0;
 

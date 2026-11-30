@@ -25,13 +25,21 @@ import { PageMetadata } from '@/types/site-intelligence';
 interface JsonIngestViewProps {
   onIngestPages?: (pages: PageMetadata[]) => void;
   onNavigateToResults?: () => void;
+  activeSubView?: string;
+  onSubViewChange?: (view: string) => void;
 }
 
-export function JsonIngestView({ onIngestPages, onNavigateToResults }: JsonIngestViewProps) {
+export function JsonIngestView({ onIngestPages, onNavigateToResults, activeSubView, onSubViewChange }: JsonIngestViewProps) {
   const engine = getJsonPayloadEngine();
   const orchestrator = getAceOrchestrator();
 
-  const [activeTab, setActiveTab] = useState<'ingest' | 'generate'>('ingest');
+  const [internalActiveTab, setInternalActiveTab] = useState<'ingest' | 'generate'>('ingest');
+  const activeTab: 'ingest' | 'generate' =
+    activeSubView === 'ingest' || activeSubView === 'generate' ? activeSubView : internalActiveTab;
+  const setActiveTab = (next: 'ingest' | 'generate') => {
+    setInternalActiveTab(next);
+    onSubViewChange?.(next);
+  };
 
   // Ingestion state
   const [jsonInput, setJsonInput] = useState<string>(

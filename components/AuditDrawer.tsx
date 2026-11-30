@@ -20,7 +20,11 @@ import {
   Globe,
   ShieldCheck,
   Zap,
-  Download
+  Download,
+  Eye,
+  Monitor,
+  Smartphone,
+  Share2
 } from 'lucide-react';
 import { PageMetadata, AuditIssue } from '@/types/site-intelligence';
 import { fixPageHtml } from '@/lib/html-fixer';
@@ -48,7 +52,8 @@ export function AuditDrawer({
   onOpenFixAll,
   baseUrl = 'https://holisticgrowthmarketing.com'
 }: AuditDrawerProps) {
-  const [activeTab, setActiveTab] = useState<'audit' | 'html'>('audit');
+  const [activeTab, setActiveTab] = useState<'audit' | 'serp' | 'html'>('audit');
+  const [serpDevice, setSerpDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [isFixing, setIsFixing] = useState(false);
   const [isAutoFixingHtml, setIsAutoFixingHtml] = useState(false);
   const [isReFetching, setIsReFetching] = useState(false);
@@ -60,6 +65,20 @@ export function AuditDrawer({
 
 
   if (!isOpen || !page) return null;
+
+  const measureSerpPixelWidth = (text: string, font: string): number => {
+    if (typeof document === 'undefined' || !text) return text.length * 9;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return text.length * 9;
+    ctx.font = font;
+    return Math.round(ctx.measureText(text).width);
+  };
+
+  const titlePx = measureSerpPixelWidth(page.title || '', '20px Arial, sans-serif');
+  const descPx = measureSerpPixelWidth(page.metaDescription || '', '14px Arial, sans-serif');
+  const maxTitlePx = serpDevice === 'desktop' ? 580 : 680;
+  const maxDescPx = serpDevice === 'desktop' ? 920 : 880;
 
   const currentFixes = aiFixes?.url === page.url ? aiFixes.data : null;
   const criticalIssues = page.issues.filter(i => i.type === 'critical');
@@ -226,8 +245,20 @@ export function AuditDrawer({
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab('serp')}
+              className={`py-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                activeTab === 'serp'
+                  ? 'border-[#1a73e8] text-[#1a73e8]'
+                  : 'border-transparent text-[#5f6368] hover:text-[#202124]'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>SERP &amp; Social Preview</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('html')}
-              className={`py-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer ${
+              className={`py-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === 'html'
                   ? 'border-[#1a73e8] text-[#1a73e8]'
                   : 'border-transparent text-[#5f6368] hover:text-[#202124]'
@@ -282,6 +313,93 @@ export function AuditDrawer({
                   <div>
                     <span className="text-[#5f6368] uppercase text-[11px]">Word Count: </span>
                     <span className="text-[#202124] font-medium">{page.wordCount || 0} words</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* AEO / GEO & Local Map Pack Intelligence Panel */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 bg-[#f8fafd] border border-[#dadce0] rounded-lg">
+                {/* AEO / GEO Column */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between pb-1.5 border-b border-[#e8eaed]">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1a73e8]">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>AEO / GEO Engine Readiness</span>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold border ${
+                      (page.aeoScore ?? 50) >= 80 ? 'bg-[#e6f4ea] text-[#137333] border-[#ceead6]' :
+                      (page.aeoScore ?? 50) >= 60 ? 'bg-[#e8f0fe] text-[#1a73e8] border-[#d2e3fc]' :
+                      'bg-[#fef7e0] text-[#b06000] border-[#feefc3]'
+                    }`}>
+                      {page.aeoScore ?? 50}% Score
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#5f6368]">Entity sameAs Triples:</span>
+                      <span className={`px-1.5 py-0.2 rounded text-[10px] font-medium ${page.hasEntitySameAs ? 'bg-[#e6f4ea] text-[#137333]' : 'bg-[#fce8e6] text-[#c5221f]'}`}>
+                        {page.hasEntitySameAs ? '✓ Verified' : '✗ Missing'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#5f6368]">Q&A / FAQ Direct Answer:</span>
+                      <span className={`px-1.5 py-0.2 rounded text-[10px] font-medium ${page.hasFaqSchema ? 'bg-[#e6f4ea] text-[#137333]' : 'bg-[#f1f3f4] text-[#5f6368]'}`}>
+                        {page.hasFaqSchema ? '✓ Present' : '— Optional'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#5f6368]">Generative Search Ready:</span>
+                      <span className="text-[#137333] font-medium">ChatGPT / Perplexity / Gemini</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Local Map Pack Column */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between pb-1.5 border-b border-[#e8eaed]">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#188038]">
+                      <Globe className="w-3.5 h-3.5" />
+                      <span>Google Local Map Pack (3-Pack)</span>
+                    </div>
+                    {page.localMapPackScore !== undefined ? (
+                      <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold border ${
+                        page.localMapPackScore >= 80 ? 'bg-[#e6f4ea] text-[#137333] border-[#ceead6]' :
+                        page.localMapPackScore >= 60 ? 'bg-[#f3e8fd] text-[#7627bb] border-[#e9d5ff]' :
+                        'bg-[#fef7e0] text-[#b06000] border-[#feefc3]'
+                      }`}>
+                        {page.localMapPackScore}% Score
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-[#f1f3f4] text-[#5f6368] border border-[#dadce0]">
+                        N/A (Non-Local)
+                      </span>
+                    )}
+                  </div>
+                  <div className="space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#5f6368]">LocalBusiness Schema:</span>
+                      <span className={`px-1.5 py-0.2 rounded text-[10px] font-medium ${page.hasLocalBusinessSchema ? 'bg-[#e6f4ea] text-[#137333]' : 'bg-[#f1f3f4] text-[#5f6368]'}`}>
+                        {page.hasLocalBusinessSchema ? '✓ Present' : '— Not Applicable'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#5f6368]">GeoCoordinates Proximity:</span>
+                      <span className={`px-1.5 py-0.2 rounded text-[10px] font-medium ${
+                        page.hasGeoCoordinates ? 'bg-[#e6f4ea] text-[#137333]' :
+                        page.localMapPackScore === undefined ? 'bg-[#f1f3f4] text-[#5f6368]' : 'bg-[#fef7e0] text-[#b06000]'
+                      }`}>
+                        {page.hasGeoCoordinates ? '✓ Lat/Long Set' : page.localMapPackScore === undefined ? '— Non-Local Page' : '✗ Unset'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#5f6368]">NAP Phone & Maps Link:</span>
+                      <span className={`px-1.5 py-0.2 rounded text-[10px] font-medium ${
+                        page.hasNapPhone ? 'bg-[#e6f4ea] text-[#137333]' :
+                        page.localMapPackScore === undefined ? 'bg-[#f1f3f4] text-[#5f6368]' : 'bg-[#fce8e6] text-[#c5221f]'
+                      }`}>
+                        {page.hasNapPhone ? '✓ Click-to-Call' : page.localMapPackScore === undefined ? '— Non-Local Page' : '✗ Missing Phone'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -388,6 +506,139 @@ export function AuditDrawer({
                 </div>
               )}
             </>
+          ) : activeTab === 'serp' ? (
+            /* Pixel-Width SERP & Social Card Simulator */
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-sm font-semibold text-[#202124]">Pixel-Width SERP &amp; Social Share Preview</h4>
+                  <p className="text-xs text-[#5f6368]">
+                    Measures rendered Arial pixel widths rather than raw character counts to prevent Google snippet truncation.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1 p-1 bg-[#f1f3f4] rounded-md">
+                  <button
+                    type="button"
+                    onClick={() => setSerpDevice('desktop')}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded cursor-pointer ${
+                      serpDevice === 'desktop' ? 'bg-white text-[#202124] shadow-2xs' : 'text-[#5f6368]'
+                    }`}
+                  >
+                    <Monitor className="w-3.5 h-3.5" />
+                    <span>Desktop (580px)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSerpDevice('mobile')}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded cursor-pointer ${
+                      serpDevice === 'mobile' ? 'bg-white text-[#202124] shadow-2xs' : 'text-[#5f6368]'
+                    }`}
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                    <span>Mobile</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Pixel Width Gauges */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-3.5 bg-[#f8fafd] border border-[#dadce0] rounded-md space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-[#3c4043]">Title Pixel Width</span>
+                    <span className={`font-mono tabular-nums font-medium ${titlePx > maxTitlePx ? 'text-[#c5221f]' : 'text-[#137333]'}`}>
+                      {titlePx}px / {maxTitlePx}px
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-[#e8eaed] rounded-full overflow-hidden">
+                    <div
+                      className={`h-full ${titlePx > maxTitlePx ? 'bg-[#d93025]' : 'bg-[#1e8e3e]'}`}
+                      style={{ width: `${Math.min(100, Math.round((titlePx / maxTitlePx) * 100))}%` }}
+                    />
+                  </div>
+                  <div className="text-[11px] text-[#5f6368]">
+                    {titlePx > maxTitlePx ? 'Exceeds SERP viewport; Google will truncate trailing words.' : 'Fits cleanly without truncation.'}
+                  </div>
+                </div>
+
+                <div className="p-3.5 bg-[#f8fafd] border border-[#dadce0] rounded-md space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-[#3c4043]">Description Pixel Width</span>
+                    <span className={`font-mono tabular-nums font-medium ${descPx > maxDescPx ? 'text-[#b06000]' : 'text-[#137333]'}`}>
+                      {descPx}px / {maxDescPx}px
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-[#e8eaed] rounded-full overflow-hidden">
+                    <div
+                      className={`h-full ${descPx > maxDescPx ? 'bg-[#f9ab00]' : 'bg-[#1e8e3e]'}`}
+                      style={{ width: `${Math.min(100, Math.round((descPx / maxDescPx) * 100))}%` }}
+                    />
+                  </div>
+                  <div className="text-[11px] text-[#5f6368]">
+                    {page.metaDescription ? `${page.metaDescription.length} characters rendered` : 'Missing meta description.'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Google SERP Preview */}
+              <div className="p-5 bg-white border border-[#dadce0] rounded-lg space-y-1.5">
+                <div className="text-[11px] text-[#5f6368] uppercase tracking-wide mb-2">
+                  Simulated Google Search Result ({serpDevice})
+                </div>
+                <div className={serpDevice === 'mobile' ? 'max-w-[380px] space-y-1' : 'max-w-[600px] space-y-1'}>
+                  <div className="text-xs text-[#202124] truncate font-normal">
+                    {page.url.replace(/^https?:\/\//, '').replace(/\/$/, '').split('/').join(' › ')}
+                  </div>
+                  <div className="text-[20px] leading-[26px] text-[#1a0dab] font-normal truncate">
+                    {page.title || 'Untitled Page'}
+                  </div>
+                  <div className="text-[14px] leading-[22px] text-[#4d5156] line-clamp-2">
+                    {page.metaDescription || 'No meta description found. Search engines will extract a fallback excerpt from visible body copy.'}
+                  </div>
+                  {(page.hasFaqSchema || page.hasBreadcrumbsSchema || page.hasAggregateRating) && (
+                    <div className="pt-1.5 flex flex-wrap gap-3 text-xs text-[#5f6368]">
+                      {page.hasAggregateRating && <span>★ 4.9 Rating Snippet</span>}
+                      {page.hasBreadcrumbsSchema && <span>Breadcrumb Rich Path</span>}
+                      {page.hasFaqSchema && <span>FAQ Accordion Eligible</span>}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Social OpenGraph / X Share Card Preview */}
+              <div className="p-5 bg-[#f8fafd] border border-[#dadce0] rounded-lg space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-[#3c4043]">
+                  <Share2 className="w-3.5 h-3.5 text-[#1a73e8]" />
+                  <span>OpenGraph / Slack / LinkedIn Share Card</span>
+                </div>
+                <div className="bg-white border border-[#dadce0] rounded-md overflow-hidden max-w-md">
+                  <div className="h-28 bg-[#f1f3f4] border-b border-[#dadce0] flex items-center justify-center text-xs text-[#5f6368] px-4 text-center">
+                    {page.ogImage ? (
+                      <span className="font-mono text-[11px] break-all">og:image · {page.ogImage}</span>
+                    ) : (
+                      <span>No og:image tag detected (fallback card shown)</span>
+                    )}
+                  </div>
+                  <div className="p-3 space-y-1">
+                    <div className="text-[11px] text-[#5f6368] uppercase">
+                      {(() => {
+                        try {
+                          return new URL(page.url).hostname;
+                        } catch {
+                          return 'domain.com';
+                        }
+                      })()}
+                    </div>
+                    <div className="text-sm font-semibold text-[#202124] line-clamp-1">
+                      {page.ogTitle || page.title || 'Untitled Social Card'}
+                    </div>
+                    <div className="text-xs text-[#5f6368] line-clamp-2">
+                      {page.ogDescription || page.metaDescription || 'Add og:description to control how links render when shared.'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           ) : (
             /* Live Raw HTML Source View */
             <div className="space-y-3">

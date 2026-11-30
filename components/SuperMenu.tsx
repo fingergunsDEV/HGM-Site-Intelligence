@@ -30,7 +30,10 @@ import {
   Database,
   BarChart3,
   BookOpen,
-  Code2
+  Code2,
+  KeyRound,
+  GitCompare,
+  FileText
 } from 'lucide-react';
 import { AppTabType, CrawlSummary } from '@/types/site-intelligence';
 import { UserAccount } from '@/types/auth';
@@ -54,7 +57,6 @@ interface SuperMenuProps {
   pagesCount: number;
   logsCount: number;
   user: UserAccount | null;
-  onOpenSmtpModal?: () => void;
   onOpenSuperAdminChat?: () => void;
   onOpenFixAll?: () => void;
   isMobileOpen?: boolean;
@@ -70,7 +72,6 @@ export function SuperMenu({
   pagesCount,
   logsCount,
   user,
-  onOpenSmtpModal,
   onOpenSuperAdminChat,
   onOpenFixAll,
   isMobileOpen = false,
@@ -113,6 +114,24 @@ export function SuperMenu({
       icon: Zap,
       badge: summary.criticalIssuesCount > 0 ? `${summary.criticalIssuesCount} crit` : undefined,
       badgeType: 'danger'
+    },
+    {
+      id: 'geo-diff',
+      title: 'AI Search & Crawl Diff',
+      category: 'SEO & Audit',
+      domain: 'seo',
+      description: 'llms.txt synthesizer, AI bot policy & crawl snapshot diffing',
+      icon: GitCompare,
+      badge: 'GEO + Diff'
+    },
+    {
+      id: 'executive',
+      title: 'Executive Suite & License',
+      category: 'SEO & Audit',
+      domain: 'seo',
+      description: 'Client PDF/HTML dossiers, site watchlist, competitor lab & 1-Yr seats',
+      icon: FileText,
+      badge: '1-Yr Value'
     },
 
     // 2. Link Graph & Topology Domain
@@ -207,26 +226,17 @@ export function SuperMenu({
       badgeType: 'success'
     },
     {
-      id: 'google',
-      title: 'GA4 & Search Console',
+      id: 'transfer',
+      title: 'Data Transfer & API Hub',
       category: 'Data & Schemas',
       domain: 'data',
-      description: 'Google Analytics 4 top pages, Search Console queries, sitemaps & URL inspection',
-      icon: BarChart3,
-      badge: 'Google',
-      isNew: true
+      description: 'Secured Bearer endpoints, HMAC webhooks, JSON, CSV & ZIP transfer',
+      icon: KeyRound,
+      badge: 'Secured API',
+      badgeType: 'primary'
     },
 
     // 6. Relay & Logs Domain
-    {
-      id: 'smtp',
-      title: 'SMTP Mail Relay',
-      category: 'Relay & Logs',
-      domain: 'relay',
-      description: 'Mail server configuration, live socket ping & automated crawl alerts',
-      icon: Mail,
-      badge: 'Relay'
-    },
     {
       id: 'logs',
       title: 'Live Crawl Terminal',
@@ -250,11 +260,11 @@ export function SuperMenu({
 
   // Group primary rail domain icons
   const domains = [
-    { id: 'seo', name: 'SEO & Audit', icon: Search, count: 3 },
+    { id: 'seo', name: 'SEO & Audit', icon: Search, count: 5 },
     { id: 'graph', name: 'Link Graph', icon: Network, count: 2 },
     { id: 'ai', name: 'AI & Semantics', icon: Sparkles, count: 2 },
     { id: 'engineering', name: 'Engineering', icon: Code2, count: 4 },
-    { id: 'data', name: 'Data & Schemas', icon: FileJson, count: 1 },
+    { id: 'data', name: 'Data & Schemas', icon: FileJson, count: 2 },
     { id: 'relay', name: 'Relay & Logs', icon: Mail, count: 2 },
   ];
 
@@ -296,7 +306,7 @@ export function SuperMenu({
 
       {/* Super Menu Container (2-Tier Google Cloud-style sidebar) */}
       <aside className={`
-        fixed lg:sticky top-0 lg:top-[65px] h-screen lg:h-[calc(100vh-65px)] z-50 lg:z-30 
+        fixed lg:sticky top-0 lg:top-[97px] h-screen lg:h-[calc(100vh-97px)] z-50 lg:z-30 
         flex shrink-0 transition-all duration-200 ease-in-out select-none
         ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
@@ -492,21 +502,6 @@ export function SuperMenu({
                     className="w-full text-left px-2.5 py-1.5 text-xs text-[#1a73e8] hover:bg-[#e8f0fe] rounded-md flex items-center justify-between cursor-pointer font-medium"
                   >
                     <span>Fix All HTML Defects</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {activeDomain === 'relay' && (
-                <div className="space-y-1 mt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onOpenSmtpModal) onOpenSmtpModal();
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 text-xs text-[#1a73e8] hover:bg-[#e8f0fe] rounded-md flex items-center justify-between cursor-pointer font-medium"
-                  >
-                    <span>SMTP Relay Settings</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>

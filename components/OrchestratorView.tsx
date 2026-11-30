@@ -31,25 +31,46 @@ import {
 } from 'lucide-react';
 import { getAceOrchestrator } from '@/lib/ace-orchestrator';
 import { AceGlobalState, DualBusMessage } from '@/types/orchestrator';
-import { useUserAccount, isOwnerUser, SUPER_ADMIN_EMAILS } from '@/lib/auth-storage';
+import {
+  useUserAccount,
+  isOwnerUser,
+  isAnnualLicenseActive,
+  SUPER_ADMIN_EMAILS
+} from '@/lib/auth-storage';
 
 interface OrchestratorViewProps {
   onOpenSuperAdminChat?: () => void;
   onNavigateToDashboard?: () => void;
+  onOpenSubscriptionModal?: (reason?: 'copy' | 'export' | 'limit' | 'general') => void;
+  activeSubView?: string;
+  onSubViewChange?: (view: string) => void;
 }
 
-export function OrchestratorView({ 
+export function OrchestratorView({
   onOpenSuperAdminChat,
-  onNavigateToDashboard 
+  onNavigateToDashboard,
+  onOpenSubscriptionModal,
+  activeSubView,
+  onSubViewChange
 }: OrchestratorViewProps) {
   const currentUser = useUserAccount();
   const isSuperAdmin = isOwnerUser(currentUser);
+  const isAnnualLicensed = isAnnualLicenseActive(currentUser);
   const [showAdminDiagnostics, setShowAdminDiagnostics] = useState(false);
+  const hasAceAccess = isSuperAdmin || isAnnualLicensed || showAdminDiagnostics;
 
   const orchestrator = getAceOrchestrator();
   const [state, setState] = useState<AceGlobalState>(orchestrator.getState());
   const [busMessages, setBusMessages] = useState<DualBusMessage[]>(orchestrator.getBusMessages());
-  const [busFilter, setBusFilter] = useState<'all' | 'southbound' | 'northbound'>('all');
+  const [internalBusFilter, setInternalBusFilter] = useState<'all' | 'southbound' | 'northbound'>('all');
+  const busFilter: 'all' | 'southbound' | 'northbound' =
+    activeSubView === 'all' || activeSubView === 'southbound' || activeSubView === 'northbound'
+      ? activeSubView
+      : internalBusFilter;
+  const setBusFilter = (next: 'all' | 'southbound' | 'northbound') => {
+    setInternalBusFilter(next);
+    onSubViewChange?.(next);
+  };
   const [cliInput, setCliInput] = useState('');
   const [cliOutput, setCliOutput] = useState<string>('ACE Command Shell Ready. Type /help for available commands.');
   const [newGoalInput, setNewGoalInput] = useState('');
@@ -89,92 +110,58 @@ export function OrchestratorView({
     return m.bus === busFilter;
   });
 
-  // If not in admin diagnostics mode, show the Inaccessible / In-Development state
-  if (!showAdminDiagnostics) {
+  // If user does not hold an active 1-Year Annual License or Super Admin status, present license unlock prompt
+  if (!hasAceAccess) {
     return (
       <div className="space-y-6 animate-in fade-in duration-200">
-        {/* Under Development Hero Card */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-b from-slate-900 via-slate-950 to-black p-8 sm:p-12 border border-cyan-500/20 shadow-2xl text-white">
-          {/* Background Ambient Glow */}
-          <div className="absolute top-0 right-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10 max-w-3xl mx-auto text-center space-y-6">
-            {/* Status Pill */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono font-bold tracking-wider uppercase">
+        <div className="bg-white rounded-lg p-6 sm:p-8 border border-[#dadce0] text-[#202124]">
+          <div className="max-w-2xl mx-auto space-y-5 text-center">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-[#e8f0fe] border border-[#d2e3fc] text-[#1967d2] text-xs font-mono font-medium">
               <Lock className="w-3.5 h-3.5" />
-              <span>In Development • Inaccessible</span>
+              <span>1-Year Non-Exclusive License Module · 1 Seat Included</span>
             </div>
 
-            {/* Main Title */}
-            <div className="space-y-3">
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white font-mono">
-                ACE Orchestrator
+            <div className="space-y-2">
+              <h2 className="text-2xl font-semibold tracking-tight text-[#202124]">
+                ACE Cognitive Orchestrator
               </h2>
-              <p className="text-sm sm:text-base text-cyan-200/80 font-mono">
-                Autonomous Cognitive Entity 6-Layer Architecture
+              <p className="text-xs sm:text-sm text-[#5f6368] leading-relaxed">
+                Coordinate automated SEO remediation queues, southbound/northbound telemetry checks, and site-wide task execution across your domain with an active 1-Year Single-Seat License ($240/year).
               </p>
             </div>
 
-            {/* Explanation */}
-            <p className="text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto">
-              The Autonomous Cognitive Entity (ACE) multi-agent orchestrator is currently inaccessible while its dedicated compute allocation, token throughput metrics, and pricing models are established.
-            </p>
-
-            {/* Development Milestones */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-left">
-              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 font-mono">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Phase 1: Architecture</span>
-                </div>
-                <p className="text-xs text-slate-400 leading-normal">
-                  6-layer hierarchy and dual-bus cognitive feedback telemetry established.
-                </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left text-xs">
+              <div className="p-3.5 rounded-md bg-[#f8fafd] border border-[#dadce0] space-y-1">
+                <div className="font-semibold text-[#202124]">6-Layer Hierarchy</div>
+                <p className="text-[#5f6368]">Structured aspirational-to-task orchestration pipeline.</p>
               </div>
-
-              <div className="p-4 rounded-xl bg-slate-900/80 border border-cyan-500/30 space-y-2 ring-1 ring-cyan-500/20">
-                <div className="flex items-center gap-2 text-xs font-bold text-cyan-300 font-mono">
-                  <Activity className="w-4 h-4 animate-pulse" />
-                  <span>Phase 2: Pricing Model</span>
-                </div>
-                <p className="text-xs text-slate-400 leading-normal">
-                  Establishing compute unit costs per cognitive turn and token metering.
-                </p>
+              <div className="p-3.5 rounded-md bg-[#f8fafd] border border-[#dadce0] space-y-1">
+                <div className="font-semibold text-[#202124]">Dual-Bus Telemetry</div>
+                <p className="text-[#5f6368]">Live northbound validation and southbound directives.</p>
               </div>
-
-              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-400 font-mono">
-                  <Clock className="w-4 h-4" />
-                  <span>Phase 3: Public Release</span>
-                </div>
-                <p className="text-xs text-slate-500 leading-normal">
-                  General availability release once sustainable token pricing is deployed.
-                </p>
+              <div className="p-3.5 rounded-md bg-[#f8fafd] border border-[#dadce0] space-y-1">
+                <div className="font-semibold text-[#202124]">Fold-In Team Seats</div>
+                <p className="text-[#5f6368]">1 seat included · Add extra seats (+$90/yr) on request.</p>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="pt-4 flex items-center justify-center gap-3 flex-wrap">
+            <div className="pt-2 flex items-center justify-center gap-3 flex-wrap">
+              {onOpenSubscriptionModal && (
+                <button
+                  type="button"
+                  onClick={() => onOpenSubscriptionModal('general')}
+                  className="px-4 py-2 bg-[#1a73e8] hover:bg-[#1557b0] text-white rounded-md text-xs font-medium cursor-pointer transition-colors"
+                >
+                  Unlock with 1-Year Single-Seat License ($240/yr)
+                </button>
+              )}
               {onNavigateToDashboard && (
                 <button
                   type="button"
                   onClick={onNavigateToDashboard}
-                  className="px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs font-bold transition-all shadow-lg shadow-cyan-500/20 cursor-pointer"
+                  className="px-4 py-2 bg-white hover:bg-[#f1f3f4] text-[#3c4043] border border-[#dadce0] rounded-md text-xs font-medium cursor-pointer transition-colors"
                 >
-                  Return to Dashboard & Audits
-                </button>
-              )}
-
-              {/* Super Admin Preview Override */}
-              {isSuperAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setShowAdminDiagnostics(true)}
-                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/40 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer"
-                >
-                  <Crown className="w-4 h-4 text-amber-400" />
-                  <span>Super Admin Dev Preview</span>
+                  Return to Dashboard
                 </button>
               )}
             </div>
@@ -184,22 +171,28 @@ export function OrchestratorView({
     );
   }
 
-  // Super Admin Dev Preview View
+  // Interactive ACE Orchestrator Console
   return (
     <div className="space-y-6">
-      {/* Super Admin Notice Bar */}
-      <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-400 text-xs flex items-center justify-between font-mono">
+      {/* License / Admin Status Bar */}
+      <div className="p-3 bg-[#e8f0fe] border border-[#d2e3fc] rounded-lg text-[#1967d2] text-xs flex items-center justify-between font-mono">
         <div className="flex items-center gap-2">
-          <Crown className="w-4 h-4 text-amber-400" />
-          <span>SUPER ADMIN DEV PREVIEW — ACE Orchestrator is locked for general users pending pricing model finalization.</span>
+          <ShieldCheck className="w-4 h-4 text-[#1a73e8]" />
+          <span>
+            {isSuperAdmin
+              ? 'SUPER ADMIN CONSOLE — ACE Orchestrator unlocked with full operational control.'
+              : `1-YEAR LICENSED WORKSPACE (${currentUser?.licenseKey || 'ANNUAL'}) — Non-exclusive 1-seat orchestrator active.`}
+          </span>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowAdminDiagnostics(false)}
-          className="px-3 py-1 bg-amber-500 text-slate-950 font-bold rounded hover:bg-amber-400 transition-colors cursor-pointer"
-        >
-          Exit Preview
-        </button>
+        {showAdminDiagnostics && (
+          <button
+            type="button"
+            onClick={() => setShowAdminDiagnostics(false)}
+            className="px-3 py-1 bg-white text-[#1967d2] border border-[#d2e3fc] font-medium rounded hover:bg-[#f8fafd] transition-colors cursor-pointer"
+          >
+            Exit Preview
+          </button>
+        )}
       </div>
 
       {/* Top Cockpit KPI Bar */}

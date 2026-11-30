@@ -15,7 +15,8 @@ import {
   SlidersHorizontal,
   FileSpreadsheet,
   Code2,
-  Globe
+  Globe,
+  Download
 } from 'lucide-react';
 import { PageMetadata, PageType } from '@/types/site-intelligence';
 
@@ -26,6 +27,9 @@ interface ResultsTableProps {
   onOpenAiFix: (page: PageMetadata) => void;
   onOpenHtml?: (page: PageMetadata) => void;
   onOpenFixAll?: () => void;
+  onImportSitemap?: () => void;
+  activeSubView?: string;
+  onSubViewChange?: (view: string) => void;
 }
 
 export function ResultsTable({
@@ -34,13 +38,43 @@ export function ResultsTable({
   onOpenAudit,
   onOpenAiFix,
   onOpenHtml,
-  onOpenFixAll
+  onOpenFixAll,
+  onImportSitemap,
+  activeSubView,
+  onSubViewChange
 }: ResultsTableProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState<string>('ALL');
-  const [issueFilter, setIssueFilter] = useState<'ALL' | 'ISSUES_ONLY' | 'CLEAN_ONLY'>('ALL');
-  const [sortBy, setSortBy] = useState<'url' | 'issues' | 'words' | 'inlinks'>('issues');
+  const [internalIssueFilter, setInternalIssueFilter] = useState<'ALL' | 'ISSUES_ONLY' | 'CLEAN_ONLY'>('ALL');
+  const [internalCategoryFilter, setInternalCategoryFilter] = useState<'ALL' | 'AEO/GEO' | 'Local SEO' | 'SEO' | 'Schema' | 'Accessibility'>('ALL');
+  const [sortBy, setSortBy] = useState<'score' | 'url' | 'issues' | 'words' | 'inlinks'>('score');
   const [sortAsc, setSortAsc] = useState(false);
+
+  const issueFilter: 'ALL' | 'ISSUES_ONLY' | 'CLEAN_ONLY' =
+    activeSubView === 'ISSUES_ONLY' || activeSubView === 'CLEAN_ONLY'
+      ? activeSubView
+      : activeSubView === 'ALL'
+      ? 'ALL'
+      : internalIssueFilter;
+  const categoryFilter: 'ALL' | 'AEO/GEO' | 'Local SEO' | 'SEO' | 'Schema' | 'Accessibility' =
+    activeSubView === 'Schema' || activeSubView === 'AEO/GEO' || activeSubView === 'Accessibility'
+      ? activeSubView
+      : activeSubView === 'ALL' || activeSubView === 'ISSUES_ONLY' || activeSubView === 'CLEAN_ONLY'
+      ? 'ALL'
+      : internalCategoryFilter;
+
+  const setIssueFilter = (next: 'ALL' | 'ISSUES_ONLY' | 'CLEAN_ONLY') => {
+    setInternalIssueFilter(next);
+    setInternalCategoryFilter('ALL');
+    onSubViewChange?.(next);
+  };
+  const setCategoryFilter = (next: 'ALL' | 'AEO/GEO' | 'Local SEO' | 'SEO' | 'Schema' | 'Accessibility') => {
+    setInternalCategoryFilter(next);
+    if (next === 'Schema' || next === 'AEO/GEO' || next === 'Accessibility' || next === 'ALL') {
+      setInternalIssueFilter('ALL');
+      onSubViewChange?.(next);
+    }
+  };
 
   const totalIssuesCount = pages.reduce((acc, p) => acc + p.issues.length, 0);
   const totalPagesWithIssues = pages.filter(p => p.issues.length > 0).length;
@@ -60,12 +94,18 @@ export function ResultsTable({
       (issueFilter === 'ISSUES_ONLY' && page.issues.length > 0) ||
       (issueFilter === 'CLEAN_ONLY' && page.issues.length === 0);
 
-    return matchesSearch && matchesType && matchesIssue;
+    const matchesCategory =
+      categoryFilter === 'ALL' ||
+      page.issues.some(issue => issue.category === categoryFilter);
+
+    return matchesSearch && matchesType && matchesIssue && matchesCategory;
   });
 
   const sortedPages = [...filteredPages].sort((a, b) => {
     let result = 0;
-    if (sortBy === 'url') {
+    if (sortBy === 'score') {
+      result = (a.comprehensiveScore || a.healthScore || 0) - (b.comprehensiveScore || b.healthScore || 0);
+    } else if (sortBy === 'url') {
       result = a.url.localeCompare(b.url);
     } else if (sortBy === 'issues') {
       result = (a.issues.length || 0) - (b.issues.length || 0);
@@ -77,7 +117,7 @@ export function ResultsTable({
     return sortAsc ? result : -result;
   });
 
-  const toggleSort = (column: 'url' | 'issues' | 'words' | 'inlinks') => {
+  const toggleSort = (column: 'score' | 'url' | 'issues' | 'words' | 'inlinks') => {
     if (sortBy === column) {
       setSortAsc(!sortAsc);
     } else {
@@ -181,9 +221,23 @@ export function ResultsTable({
             onChange={(e) => setIssueFilter(e.target.value as any)}
             className="px-3 py-1.5 bg-white border border-[#dadce0] rounded-md text-xs font-medium text-[#3c4043] focus:outline-none focus:border-[#1a73e8] cursor-pointer"
           >
-            <option value="ALL">All Pages</option>
-            <option value="ISSUES_ONLY">Pages with SEO Issues</option>
+            <option value="ALL">All Status</option>
+            <option value="ISSUES_ONLY">Has Issues</option>
             <option value="CLEAN_ONLY">Clean (0 Issues)</option>
+          </select>
+
+          {/* Audit Category Filter */}
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value as any)}
+            className="px-3 py-1.5 bg-white border border-[#dadce0] rounded-md text-xs font-medium text-[#3c4043] focus:outline-none focus:border-[#1a73e8] cursor-pointer"
+          >
+            <option value="ALL">All Categories</option>
+            <option value="AEO/GEO">⚡ AEO / GEO AI Engine</option>
+            <option value="Local SEO">📍 Local Map Pack (3-Pack)</option>
+            <option value="SEO">Core Technical SEO</option>
+            <option value="Schema">Schema.org Structured</option>
+            <option value="Accessibility">Accessibility & Alt</option>
           </select>
         </div>
 
@@ -199,6 +253,15 @@ export function ResultsTable({
             <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[#5f6368] font-medium text-[11px]">
               <th className="py-3 px-4">Status</th>
               <th 
+                onClick={() => toggleSort('score')} 
+                className="py-3 px-4 cursor-pointer hover:text-[#202124] select-none text-center"
+              >
+                <div className="flex items-center justify-center gap-1">
+                  Overall Score
+                  <ArrowUpDown className="w-3 h-3 text-[#5f6368]" />
+                </div>
+              </th>
+              <th 
                 onClick={() => toggleSort('url')} 
                 className="py-3 px-4 cursor-pointer hover:text-[#202124] select-none"
               >
@@ -208,6 +271,7 @@ export function ResultsTable({
                 </div>
               </th>
               <th className="py-3 px-4">Schema Type</th>
+              <th className="py-3 px-4 text-center">AEO & Map Pack</th>
               <th 
                 onClick={() => toggleSort('issues')} 
                 className="py-3 px-4 cursor-pointer hover:text-[#202124] select-none text-center"
@@ -241,8 +305,28 @@ export function ResultsTable({
           <tbody className="divide-y divide-[#f1f3f4]">
             {sortedPages.length === 0 ? (
               <tr>
-                <td colSpan={7} className="text-center py-12 text-[#5f6368] italic">
-                  No pages matching the current filters.
+                <td colSpan={9} className="text-center py-16 text-[#5f6368]">
+                  <div className="flex flex-col items-center justify-center space-y-3">
+                    <Globe className="w-8 h-8 text-[#dadce0]" />
+                    <p className="text-sm font-medium text-[#3c4043]">
+                      {pages.length === 0 ? 'No sitemap pages imported or crawled yet.' : 'No pages matching current search or filters.'}
+                    </p>
+                    <p className="text-xs text-[#5f6368] max-w-sm">
+                      {pages.length === 0 
+                        ? 'Import genuine URLs directly from your live XML sitemap or run a real-time site crawl.'
+                        : 'Try adjusting your search query, schema type, or issue severity filter.'}
+                    </p>
+                    {pages.length === 0 && onImportSitemap && (
+                      <button
+                        type="button"
+                        onClick={onImportSitemap}
+                        className="mt-2 px-4 py-2 bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-medium rounded-md shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Import Real Sitemap Now</span>
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -254,9 +338,44 @@ export function ResultsTable({
                   <tr key={page.url} className="hover:bg-[#f8fafd] transition-colors group">
                     {/* Status Code */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
-                        {page.statusCode || 200} OK
-                      </span>
+                      {page.statusCode >= 400 ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#fce8e6] text-[#c5221f] border border-[#fad2cf]">
+                          {page.statusCode} {page.statusCode === 404 ? 'Not Found' : page.statusCode === 403 ? 'Forbidden' : 'Error'}
+                        </span>
+                      ) : page.statusCode >= 300 ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#fef7e0] text-[#b06000] border border-[#feefc3]">
+                          {page.statusCode} Redirect
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
+                          {page.statusCode || 200} OK
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Overall Comprehensive Score */}
+                    <td className="py-3.5 px-4 whitespace-nowrap text-center">
+                      <div className="inline-flex flex-col items-center">
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-bold font-mono border ${
+                          (page.comprehensiveScore ?? page.healthScore ?? 80) >= 90
+                            ? 'bg-[#e6f4ea] text-[#137333] border-[#ceead6]'
+                            : (page.comprehensiveScore ?? page.healthScore ?? 80) >= 80
+                            ? 'bg-[#e8f0fe] text-[#1a73e8] border-[#d2e3fc]'
+                            : (page.comprehensiveScore ?? page.healthScore ?? 80) >= 70
+                            ? 'bg-[#fef7e0] text-[#b06000] border-[#feefc3]'
+                            : 'bg-[#fce8e6] text-[#c5221f] border-[#fad2cf]'
+                        }`}>
+                          <span>{page.comprehensiveScore ?? page.healthScore ?? 80}</span>
+                          <span className="text-[10px] opacity-80 font-sans">({page.scoreGrade ?? 'B'})</span>
+                        </span>
+                        <div className="flex items-center gap-1 text-[9px] text-[#5f6368] mt-0.5 font-mono">
+                          <span title="Technical SEO">SEO {page.seoScore ?? 90}</span>
+                          <span>•</span>
+                          <span title="Schema Graph">Sch {page.schemaScore ?? 75}</span>
+                          <span>•</span>
+                          <span title="AEO Engine">AEO {page.aeoScore ?? 70}</span>
+                        </div>
+                      </div>
                     </td>
 
                     {/* URL & Title */}
@@ -292,6 +411,42 @@ export function ResultsTable({
                       <span className={`inline-block px-2.5 py-0.5 rounded text-xs font-medium border ${getPageTypeBadge(page.pageType)}`}>
                         {page.pageType}
                       </span>
+                    </td>
+
+                    {/* AEO & Local Map Pack Signals */}
+                    <td className="py-3.5 px-4 whitespace-nowrap text-center">
+                      <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                        {page.aeoScore !== undefined ? (
+                          <span 
+                            title={`Answer Engine (AEO/GEO) Readiness: ${page.aeoScore}%`}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium font-mono border ${
+                              page.aeoScore >= 80 
+                                ? 'bg-[#e6f4ea] text-[#137333] border-[#ceead6]' 
+                                : page.aeoScore >= 60 
+                                ? 'bg-[#e8f0fe] text-[#1a73e8] border-[#d2e3fc]' 
+                                : 'bg-[#fef7e0] text-[#b06000] border-[#feefc3]'
+                            }`}
+                          >
+                            ⚡ AEO {page.aeoScore}%
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-[#80868b] font-mono">—</span>
+                        )}
+                        {page.localMapPackScore !== undefined && (
+                          <span 
+                            title={`Google Local Map Pack (3-Pack) Readiness: ${page.localMapPackScore}%`}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium font-mono border ${
+                              page.localMapPackScore >= 80 
+                                ? 'bg-[#e6f4ea] text-[#137333] border-[#ceead6]' 
+                                : page.localMapPackScore >= 60 
+                                ? 'bg-[#f3e8fd] text-[#7627bb] border-[#e9d5ff]' 
+                                : 'bg-[#fef7e0] text-[#b06000] border-[#feefc3]'
+                            }`}
+                          >
+                            📍 Map {page.localMapPackScore}%
+                          </span>
+                        )}
+                      </div>
                     </td>
 
                     {/* SEO Issues */}

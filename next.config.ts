@@ -1,14 +1,27 @@
-import type {NextConfig} from 'next';
+import type { NextConfig } from 'next';
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 
-const nextConfig: NextConfig = {
-  output: 'standalone',
-  reactStrictMode: true,
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
-  typescript: {
-    ignoreBuildErrors: false,
-  },
+export default function nextConfig(phase: string): NextConfig {
+  return {
+    output: 'standalone',
+    reactStrictMode: true,
+    // Isolate development cache from production build cache to eliminate race conditions
+    // when the development server is active while 'next build' runs during deployments.
+    distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
+    outputFileTracingIncludes: {
+      '/api/python/run': ['./*.py'],
+    },
+    allowedDevOrigins: [
+      '*.run.app',
+      'localhost:3000',
+      'localhost:8080',
+    ],
+    eslint: {
+      ignoreDuringBuilds: true,
+    },
+    typescript: {
+      ignoreBuildErrors: false,
+    },
   // Allow access to remote image placeholder.
   images: {
     remotePatterns: [
@@ -30,7 +43,6 @@ const nextConfig: NextConfig = {
       };
     }
     return config;
-  },
-};
-
-export default nextConfig;
+    },
+  };
+}

@@ -123,7 +123,7 @@ export function ContentProtection({ user, onOpenSubscriptionModal }: ContentProt
               className="px-3 py-1.5 bg-[#1a73e8] hover:bg-[#1557b0] text-white rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
             >
               <Zap className="w-3.5 h-3.5 fill-white" />
-              <span>Add Credits ($1/crawl)</span>
+              <span>Unlock (1-Yr License or $1 Credits)</span>
             </button>
             <button
               type="button"

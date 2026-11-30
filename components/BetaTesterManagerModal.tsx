@@ -34,14 +34,14 @@ interface BetaTesterManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUser: UserAccount | null;
-  onSimulateTesterSignIn?: (email: string, name?: string) => void;
+  onSwitchTesterSession?: (email: string, name?: string) => void;
 }
 
 export function BetaTesterManagerModal({
   isOpen,
   onClose,
   currentUser,
-  onSimulateTesterSignIn
+  onSwitchTesterSession
 }: BetaTesterManagerModalProps) {
   const testers = useBetaTesters();
   const [newEmail, setNewEmail] = useState('');
@@ -419,19 +419,19 @@ export function BetaTesterManagerModal({
                             )}
                           </button>
 
-                          {/* Simulate Sign In */}
-                          {onSimulateTesterSignIn && (
+                          {/* Switch Session */}
+                          {onSwitchTesterSession && (
                             <button
                               type="button"
                               onClick={() => {
-                                onSimulateTesterSignIn(tester.email, tester.name);
+                                onSwitchTesterSession(tester.email, tester.name);
                                 onClose();
                               }}
                               className="px-2 py-1 text-[11px] font-semibold text-cyan-800 bg-cyan-50 hover:bg-cyan-100 rounded-lg border border-cyan-200 transition-colors flex items-center gap-1 cursor-pointer"
-                              title="Simulate Google Sign-In as this test user"
+                              title="Switch active session to this test account"
                             >
                               <Sparkles className="w-3 h-3 text-cyan-600" />
-                              <span>Test Sign-In</span>
+                              <span>Switch User</span>
                             </button>
                           )}
 

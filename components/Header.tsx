@@ -3,75 +3,46 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Network, 
-  Activity, 
   CheckCircle2, 
   AlertCircle, 
-  Play, 
-  FolderTree, 
-  Layers, 
-  Cpu, 
   Globe, 
   FileCode2,
   Sparkles,
-  Flame,
-  Mail,
   User,
   Crown,
   LogOut,
   ChevronDown,
+  ChevronRight,
   ShieldCheck,
-  Zap,
-  Lock,
-  GitCommit,
-  FileJson,
   Bot,
   Menu,
   X,
   UserPlus,
   Search,
-  Sliders,
-  Terminal,
-  BarChart3
+  Sliders
 } from 'lucide-react';
 import { CrawlSummary, AppTabType } from '@/types/site-intelligence';
 import { UserAccount } from '@/types/auth';
-import { useIsMounted, isUserFeatureUnlocked, isOwnerUser, isBetaTesterUser } from '@/lib/auth-storage';
+import { getSideToolMeta } from '@/lib/navigation-config';
+import {
+  useIsMounted,
+  isUserFeatureUnlocked,
+  isOwnerUser,
+  isBetaTesterUser,
+  isAnnualLicenseActive,
+  getLicenseStatus
+} from '@/lib/auth-storage';
 
 export type { AppTabType } from '@/types/site-intelligence';
-
-interface NavItem {
-  id: AppTabType;
-  label: string;
-  shortLabel?: string;
-  icon: React.ComponentType<{ className?: string }>;
-  description: string;
-  category: 'core' | 'analysis' | 'dev';
-}
-
-const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: Activity, description: 'Live health scores & crawler summary', category: 'core' },
-  { id: 'results', label: 'Pages & Schemas', shortLabel: 'Pages', icon: Layers, description: 'URL inventory & Schema.org microdata', category: 'core' },
-  { id: 'fixall', label: 'Auto-Fix All', shortLabel: 'Fix All', icon: Zap, description: '1-Click bulk HTML remediation & clean HTML ZIP', category: 'core' },
-  { id: 'graph', label: 'Link Graph', icon: Network, description: 'Internal link topology & PageRank weights', category: 'analysis' },
-  { id: 'heatmap', label: 'SEO Heatmap', icon: Flame, description: 'Visual issue density & health matrix', category: 'analysis' },
-  { id: 'ai', label: 'AI Optimizer', icon: Sparkles, description: 'Gemini recommendations & auto-links', category: 'analysis' },
-  { id: 'google', label: 'GA4 & Search Console', shortLabel: 'GA4/GSC', icon: BarChart3, description: 'Google Analytics 4 reports & Search Console performance', category: 'analysis' },
-  { id: 'codebase', label: 'Codebase IDE', icon: FolderTree, description: 'Virtual file tree & HTML editor', category: 'dev' },
-  { id: 'payloads', label: 'JSON Engine', icon: FileJson, description: 'JSON-LD payload generator & batch ingest', category: 'dev' },
-  { id: 'cicd', label: 'CI/CD Pipeline', shortLabel: 'CI/CD', icon: GitCommit, description: 'Automated verification & deploy stages', category: 'dev' },
-  { id: 'orchestrator', label: 'ACE Orchestrator', shortLabel: 'Orchestrator', icon: Cpu, description: 'Autonomous cognitive entity 6-layer graph', category: 'dev' },
-  { id: 'smtp', label: 'SMTP Relay', icon: Mail, description: 'Mail server configuration, ping test & alerts', category: 'core' },
-  { id: 'logs', label: 'Crawl Terminal', shortLabel: 'Terminal', icon: Terminal, description: 'Live crawl event logger & debug stream', category: 'core' },
-  { id: 'architecture', label: 'Architecture', icon: FileCode2, description: 'System design spec & pipeline docs', category: 'dev' },
-];
 
 interface HeaderProps {
   summary: CrawlSummary;
   activeTab: AppTabType;
   setActiveTab: (tab: AppTabType) => void;
+  activeTertiaryTab: string;
+  onSelectTertiaryTab: (tertiaryId: string) => void;
   selectedPreset: string;
   onSelectPreset: (presetName: string) => void;
-  onOpenSmtpModal?: () => void;
   user: UserAccount | null;
   onOpenAuthModal: (mode?: 'signup' | 'signin') => void;
   onOpenSubscriptionModal: (reason?: 'copy' | 'export' | 'limit' | 'general') => void;
@@ -87,9 +58,10 @@ export function Header({
   summary,
   activeTab,
   setActiveTab,
+  activeTertiaryTab,
+  onSelectTertiaryTab,
   selectedPreset,
   onSelectPreset,
-  onOpenSmtpModal,
   user,
   onOpenAuthModal,
   onOpenSubscriptionModal,
@@ -101,7 +73,7 @@ export function Header({
   isSuperMenuCollapsed
 }: HeaderProps) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<'analysis' | 'dev' | 'more' | 'mobile' | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<'mobile' | 'target' | null>(null);
   const mounted = useIsMounted();
 
   // Keyboard shortcut Cmd+K or Ctrl+K to open tool switcher
@@ -131,7 +103,9 @@ export function Header({
 
   const isOwner = mounted && isOwnerUser(user);
   const isBeta = mounted && isBetaTesterUser(user);
+  const isAnnual = mounted && isAnnualLicenseActive(user);
   const isPro = mounted && isUserFeatureUnlocked(user);
+  const license = mounted ? getLicenseStatus(user) : null;
 
   const getStatusBadge = () => {
     switch (summary.status) {
@@ -241,25 +215,79 @@ export function Header({
               </button>
             )}
 
-            {/* Target Host */}
-            <div className="hidden xl:flex items-center gap-2 text-xs bg-[#f8f9fa] px-3 py-1 rounded-full border border-[#dadce0] text-[#3c4043]">
-              <Globe className="w-3.5 h-3.5 text-[#1a73e8]" />
-              <span className="font-normal text-[#5f6368]">Target:</span>
-              <span className="font-medium text-[#202124]">holisticgrowthmarketing.com</span>
-            </div>
-
-            {/* SMTP Relay */}
-            {onOpenSmtpModal && (
+            {/* Real Data Source Target Host Selector */}
+            <div className="relative hidden xl:block" data-nav-dropdown>
               <button
                 type="button"
-                onClick={onOpenSmtpModal}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-[#f8f9fa] hover:bg-[#f1f3f4] text-[#3c4043] text-xs font-medium rounded-md border border-[#dadce0] transition-colors cursor-pointer"
-                title="Configure SMTP Relay & Email Reports"
+                onClick={() => setOpenDropdown(openDropdown === 'target' ? null : 'target')}
+                className="flex items-center gap-2 text-xs bg-[#f8f9fa] hover:bg-[#f1f3f4] px-3 py-1 rounded-full border border-[#dadce0] text-[#3c4043] transition-colors cursor-pointer"
+                title="Active Live Data Source"
               >
-                <Mail className="w-3.5 h-3.5 text-[#1a73e8]" />
-                <span>SMTP Relay</span>
+                <span className="w-2 h-2 rounded-full bg-[#188038] shrink-0" />
+                <Globe className="w-3.5 h-3.5 text-[#1a73e8]" />
+                <span className="font-normal text-[#5f6368]">Live Source:</span>
+                <span className="font-medium text-[#202124]">
+                  {selectedPreset === 'Jason Gibson Dev Portfolio' ? 'jasongibson.dev' : 'holisticgrowthmarketing.com'}
+                </span>
+                <ChevronDown className={`w-3 h-3 text-[#5f6368] transition-transform ${openDropdown === 'target' ? 'rotate-180' : ''}`} />
               </button>
-            )}
+
+              {openDropdown === 'target' && (
+                <div className="absolute right-0 mt-1.5 w-72 bg-white border border-[#dadce0] rounded-xl shadow-lg py-1.5 z-50 animate-in fade-in-50 zoom-in-95">
+                  <div className="px-3 py-1.5 text-[10px] uppercase font-semibold text-[#5f6368] tracking-wider border-b border-[#dadce0] flex items-center justify-between">
+                    <span>Connected Real Data Sources</span>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#e6f4ea] text-[#137333] font-mono">100% LIVE</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectPreset('Holistic Growth Marketing');
+                      setOpenDropdown(null);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 flex items-center justify-between text-xs transition-colors cursor-pointer ${
+                      selectedPreset !== 'Jason Gibson Dev Portfolio' ? 'bg-[#e8f0fe] text-[#1967d2]' : 'text-[#3c4043] hover:bg-[#f8f9fa]'
+                    }`}
+                  >
+                    <div>
+                      <div className="font-medium text-[#202124] flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#188038]" />
+                        <span>holisticgrowthmarketing.com</span>
+                      </div>
+                      <div className="text-[10px] text-[#5f6368] font-normal mt-0.5">
+                        Live Production • Enterprise Search Intelligence
+                      </div>
+                    </div>
+                    {selectedPreset !== 'Jason Gibson Dev Portfolio' && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#1a73e8]" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectPreset('Jason Gibson Dev Portfolio');
+                      setOpenDropdown(null);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 flex items-center justify-between text-xs transition-colors cursor-pointer ${
+                      selectedPreset === 'Jason Gibson Dev Portfolio' ? 'bg-[#e8f0fe] text-[#1967d2]' : 'text-[#3c4043] hover:bg-[#f8f9fa]'
+                    }`}
+                  >
+                    <div>
+                      <div className="font-medium text-[#202124] flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#188038]" />
+                        <span>jasongibson.dev</span>
+                      </div>
+                      <div className="text-[10px] text-[#5f6368] font-normal mt-0.5">
+                        Live Production • Principal Architect & Portfolio
+                      </div>
+                    </div>
+                    {selectedPreset === 'Jason Gibson Dev Portfolio' && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#1a73e8]" />
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* Plan / VIP Status CTA Button */}
             {isOwner ? (
@@ -275,7 +303,7 @@ export function Header({
                   <button
                     type="button"
                     onClick={onOpenBetaTestersModal}
-                    className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-[#f8f9fa] hover:bg-[#f1f3f4] text-[#3c4043] text-xs font-medium rounded-md border border-[#dadce0] transition-colors cursor-pointer"
+                    className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-[#f8f9fa] hover:bg-[#f1f3f4] text-[#3c4043] text-xs font-medium rounded-full border border-[#dadce0] transition-colors cursor-pointer"
                     title="Manage Test Users"
                   >
                     <UserPlus className="w-3.5 h-3.5 text-[#5f6368]" />
@@ -291,15 +319,25 @@ export function Header({
                 <Sparkles className="w-3.5 h-3.5 text-[#1a73e8]" />
                 <span>Test User ({user?.crawlsRunCount || 0}/{user?.testerPermissions?.allowedCrawls ?? 5})</span>
               </span>
+            ) : isAnnual && license ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab('executive')}
+                className="flex items-center gap-1.5 px-3 py-1 bg-[#e8f0fe] hover:bg-[#d2e3fc] text-[#1967d2] rounded-full text-xs font-mono font-medium border border-[#d2e3fc] transition-colors cursor-pointer tabular-nums"
+                title="Active 1-Year Non-Exclusive License"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#1a73e8]" />
+                <span>1-Yr · {license.daysRemaining}d · {license.totalSeats} {license.totalSeats === 1 ? 'Seat' : 'Seats'}</span>
+              </button>
             ) : (
               <button
                 type="button"
                 onClick={() => onOpenSubscriptionModal('general')}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#f8f9fa] hover:bg-[#f1f3f4] text-[#202124] rounded-md text-xs font-medium border border-[#dadce0] transition-colors cursor-pointer"
-                title="Credits & Crawl Balance"
+                className="flex items-center gap-1.5 px-3 py-1 bg-[#f8f9fa] hover:bg-[#f1f3f4] text-[#202124] rounded-full text-xs font-medium border border-[#dadce0] transition-colors cursor-pointer"
+                title="1-Year License & PAYG Credits"
               >
-                <span className="text-[#137333] font-mono font-medium">${(user?.balance ?? 0).toFixed(2)}</span>
-                <span className="text-[#5f6368]">Credits</span>
+                <span className="text-[#137333] font-mono font-medium tabular-nums">${(user?.balance ?? 0).toFixed(2)}</span>
+                <span className="text-[#5f6368]">Credits / License</span>
               </button>
             )}
 
@@ -373,9 +411,13 @@ export function Header({
                             <span className="px-2 py-0.5 rounded-full bg-[#e8f0fe] text-[#1967d2] border border-[#d2e3fc] font-medium">
                               Beta Tester
                             </span>
+                          ) : isAnnual && license ? (
+                            <span className="px-2 py-0.5 rounded-full bg-[#e6f4ea] text-[#137333] font-medium font-mono">
+                              1-Yr ({license.totalSeats} {license.totalSeats === 1 ? 'Seat' : 'Seats'})
+                            </span>
                           ) : isPro ? (
-                            <span className="px-2 py-0.5 rounded-full bg-[#e6f4ea] text-[#137333] font-medium">
-                              Pro ($20/mo)
+                            <span className="px-2 py-0.5 rounded-full bg-[#e8f0fe] text-[#1967d2] font-medium">
+                              Pay-As-You-Go
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-full bg-[#fef7e0] text-[#b06000] font-medium">
@@ -410,7 +452,7 @@ export function Header({
                         >
                           <Crown className="w-4 h-4 text-[#e37400]" />
                           <span>
-                            {isOwner ? 'Subscription Details' : isBeta ? 'Beta Status Details' : isPro ? 'Manage Subscription' : 'Upgrade to Pro'}
+                            {isOwner ? 'Subscription Details' : isBeta ? 'Beta Status Details' : isAnnual ? 'Manage 1-Yr License & Seats' : 'Activate 1-Yr License ($240)'}
                           </span>
                         </button>
 
@@ -432,6 +474,16 @@ export function Header({
               </div>
             )}
 
+            {/* Pure HTML/CSS/JS Standalone App Switcher */}
+            <a
+              href="/index.html"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-[#f8f9fa] hover:bg-[#f1f3f4] text-[#3c4043] text-xs font-medium rounded-full border border-[#dadce0] transition-colors whitespace-nowrap"
+              title="Open Pure HTML, CSS & Vanilla JS Edition"
+            >
+              <FileCode2 className="w-3.5 h-3.5 text-[#1a73e8]" />
+              <span>HTML/JS App</span>
+            </a>
+
             {/* SuperAdmin Assistant Button */}
             {onOpenSuperAdminChat && (
               <button
@@ -451,440 +503,141 @@ export function Header({
           </div>
         </div>
 
-        {/* Navigation Bar - Fully Responsive with Zero Scrollbars */}
+        {/* Tier 3: Contextual Horizontal Tertiary Navigation Bar for the Active Side Menu Tool */}
         {(() => {
-          const currentActive = NAV_ITEMS.find(item => item.id === activeTab) || NAV_ITEMS[0];
-          const ActiveIcon = currentActive.icon;
-          const isAnalysisActive = ['graph', 'heatmap', 'ai'].includes(activeTab);
-          const isDevActive = ['payloads', 'codebase', 'architecture'].includes(activeTab);
-          const isMoreActive = !['dashboard', 'orchestrator', 'results'].includes(activeTab);
-
-          const analysisItems = NAV_ITEMS.filter(i => i.category === 'analysis');
-          const devItems = NAV_ITEMS.filter(i => i.category === 'dev');
-          const moreItems = NAV_ITEMS.filter(i => !['dashboard', 'orchestrator', 'results'].includes(i.id));
+          const toolMeta = getSideToolMeta(activeTab);
+          const tertiaryItems = toolMeta.tertiaryItems;
+          const currentTertiary =
+            tertiaryItems.find((item) => item.id === activeTertiaryTab) || tertiaryItems[0];
 
           return (
-            <div className="relative border-t border-[#dadce0] py-1.5" data-nav-dropdown>
-              {/* Desktop Navigation (lg+) */}
-              <div className="hidden lg:flex items-center justify-between gap-1.5">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {/* Dashboard */}
-                  <button
-                    type="button"
-                    onClick={() => { setActiveTab('dashboard'); setOpenDropdown(null); }}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                      activeTab === 'dashboard'
-                        ? 'bg-[#e8f0fe] text-[#1967d2] font-medium border-b-2 border-[#1a73e8]'
-                        : 'text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] font-medium'
-                    }`}
-                  >
-                    <Activity className={`w-3.5 h-3.5 ${activeTab === 'dashboard' ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                    <span>Dashboard</span>
-                  </button>
-
-                  {/* ACE Orchestrator */}
-                  <button
-                    type="button"
-                    onClick={() => { setActiveTab('orchestrator'); setOpenDropdown(null); }}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                      activeTab === 'orchestrator'
-                        ? 'bg-[#e8f0fe] text-[#1967d2] font-medium border-b-2 border-[#1a73e8]'
-                        : 'text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] font-medium'
-                    }`}
-                  >
-                    <Cpu className={`w-3.5 h-3.5 ${activeTab === 'orchestrator' ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                    <span>ACE Orchestrator</span>
-                  </button>
-
-                  {/* CI/CD Pipeline */}
-                  <button
-                    type="button"
-                    onClick={() => { setActiveTab('cicd'); setOpenDropdown(null); }}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                      activeTab === 'cicd'
-                        ? 'bg-[#e8f0fe] text-[#1967d2] font-medium border-b-2 border-[#1a73e8]'
-                        : 'text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] font-medium'
-                    }`}
-                  >
-                    <GitCommit className={`w-3.5 h-3.5 ${activeTab === 'cicd' ? 'text-[#1e8e3e]' : 'text-[#5f6368]'}`} />
-                    <span>CI/CD Pipeline</span>
-                  </button>
-
-                  {/* Pages & Schemas */}
-                  <button
-                    type="button"
-                    onClick={() => { setActiveTab('results'); setOpenDropdown(null); }}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                      activeTab === 'results'
-                        ? 'bg-[#e8f0fe] text-[#1967d2] font-medium border-b-2 border-[#1a73e8]'
-                        : 'text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] font-medium'
-                    }`}
-                  >
-                    <Layers className={`w-3.5 h-3.5 ${activeTab === 'results' ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                    <span>Pages & Schemas</span>
-                    {summary.crawledPages > 0 && (
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-medium ${
-                        activeTab === 'results' ? 'bg-[#d2e3fc] text-[#1967d2]' : 'bg-[#e8eaed] text-[#3c4043]'
-                      }`}>
-                        {summary.crawledPages}
-                      </span>
-                    )}
-                  </button>
-
-                  {/* Analysis & SEO Dropdown */}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setOpenDropdown(openDropdown === 'analysis' ? null : 'analysis')}
-                      className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                        isAnalysisActive
-                          ? 'bg-[#e8f0fe] text-[#1967d2] font-medium border-b-2 border-[#1a73e8]'
-                          : openDropdown === 'analysis'
-                          ? 'bg-[#f1f3f4] text-[#202124]'
-                          : 'text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] font-medium'
-                      }`}
-                    >
-                      <Network className={`w-3.5 h-3.5 ${isAnalysisActive ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                      <span>{isAnalysisActive ? `Analysis: ${currentActive.label}` : 'Analysis & SEO'}</span>
-                      <ChevronDown className={`w-3 h-3 transition-transform ${openDropdown === 'analysis' ? 'rotate-180' : ''}`} />
-                    </button>
-
-                    {openDropdown === 'analysis' && (
-                      <div className="absolute left-0 mt-1.5 w-64 bg-white border border-[#dadce0] rounded-xl shadow-lg py-1.5 z-50 animate-in fade-in-50 zoom-in-95">
-                        <div className="px-3 py-1 text-[10px] uppercase font-medium text-[#5f6368] tracking-wider border-b border-[#dadce0] mb-1">
-                          Visual & Graph Analytics
-                        </div>
-                        {analysisItems.map(item => {
-                          const Icon = item.icon;
-                          const isSelected = activeTab === item.id;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => {
-                                setActiveTab(item.id);
-                                setOpenDropdown(null);
-                              }}
-                              className={`w-full text-left px-3 py-2 flex items-center justify-between text-xs transition-colors cursor-pointer ${
-                                isSelected ? 'bg-[#e8f0fe] text-[#1967d2] font-medium' : 'text-[#3c4043] hover:bg-[#f8f9fa]'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5">
-                                <Icon className={`w-4 h-4 ${isSelected ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                                <div>
-                                  <div className="font-medium text-[#202124]">{item.label}</div>
-                                  <div className="text-[10px] text-[#5f6368] font-normal">{item.description}</div>
-                                </div>
-                              </div>
-                              {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-[#1a73e8]" />}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+            <nav
+              aria-label={`${toolMeta.title} sections`}
+              className="relative border-t border-[#dadce0] bg-[#fcfcfd]"
+              data-nav-dropdown
+            >
+              {/* Desktop & Tablet Tertiary Menu (md+) */}
+              <div className="hidden md:flex items-center justify-between gap-4 min-h-[40px]">
+                <div className="flex items-center gap-3 min-w-0">
+                  {/* Side Menu Hierarchy Context (Tier 1 > Tier 2) */}
+                  <div className="flex items-center gap-1.5 text-xs text-[#5f6368] pr-3 border-r border-[#dadce0] whitespace-nowrap shrink-0">
+                    <span>{toolMeta.domainLabel}</span>
+                    <ChevronRight className="w-3 h-3 text-[#80868b]" />
+                    <span className="font-semibold text-[#202124]">{toolMeta.title}</span>
                   </div>
 
-                  {/* Developer Tools Dropdown */}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setOpenDropdown(openDropdown === 'dev' ? null : 'dev')}
-                      className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                        isDevActive
-                          ? 'bg-[#e8f0fe] text-[#1967d2] font-medium border-b-2 border-[#1a73e8]'
-                          : openDropdown === 'dev'
-                          ? 'bg-[#f1f3f4] text-[#202124]'
-                          : 'text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] font-medium'
-                      }`}
-                    >
-                      <FileJson className={`w-3.5 h-3.5 ${isDevActive ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                      <span>{isDevActive ? `Tools: ${currentActive.label}` : 'Developer Tools'}</span>
-                      <ChevronDown className={`w-3 h-3 transition-transform ${openDropdown === 'dev' ? 'rotate-180' : ''}`} />
-                    </button>
-
-                    {openDropdown === 'dev' && (
-                      <div className="absolute left-0 mt-1.5 w-64 bg-white border border-[#dadce0] rounded-xl shadow-lg py-1.5 z-50 animate-in fade-in-50 zoom-in-95">
-                        <div className="px-3 py-1 text-[10px] uppercase font-medium text-[#5f6368] tracking-wider border-b border-[#dadce0] mb-1">
-                          Engineering & File Ingest
-                        </div>
-                        {devItems.map(item => {
-                          const Icon = item.icon;
-                          const isSelected = activeTab === item.id;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => {
-                                setActiveTab(item.id);
-                                setOpenDropdown(null);
-                              }}
-                              className={`w-full text-left px-3 py-2 flex items-center justify-between text-xs transition-colors cursor-pointer ${
-                                isSelected ? 'bg-[#e8f0fe] text-[#1967d2] font-medium' : 'text-[#3c4043] hover:bg-[#f8f9fa]'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5">
-                                <Icon className={`w-4 h-4 ${isSelected ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                                <div>
-                                  <div className="font-medium text-[#202124]">{item.label}</div>
-                                  <div className="text-[10px] text-[#5f6368] font-normal">{item.description}</div>
-                                </div>
-                              </div>
-                              {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-[#1a73e8]" />}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                  {/* Tier 3 Horizontal Tabs */}
+                  <div className="flex items-center gap-1 flex-wrap" role="tablist">
+                    {tertiaryItems.map((item) => {
+                      const isActive = currentTertiary?.id === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          title={item.description || item.label}
+                          onClick={() => {
+                            onSelectTertiaryTab(item.id);
+                            setOpenDropdown(null);
+                          }}
+                          className={`px-3 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2 ${
+                            isActive
+                              ? 'border-[#1a73e8] text-[#1967d2] bg-[#e8f0fe]/60'
+                              : 'border-transparent text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4]/70'
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                          {activeTab === 'results' && item.id === 'ALL' && summary.crawledPages > 0 && (
+                            <span className="ml-1.5 font-mono tabular-nums text-[11px] text-[#5f6368]">
+                              ({summary.crawledPages})
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* Right Status Pill on Desktop */}
-                <div className="text-xs text-[#5f6368] hidden xl:flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#1e8e3e]"></span>
-                  <span>Engine Online</span>
+                {/* Subtle Status Readout */}
+                <div className="hidden xl:flex items-center gap-2 text-xs text-[#5f6368] whitespace-nowrap shrink-0">
+                  {summary.status === 'running' && (
+                    <span className="w-2 h-2 rounded-full bg-[#1e8e3e] animate-pulse" />
+                  )}
+                  <span>{summary.status === 'running' ? 'Crawling Live' : 'Engine Ready'}</span>
                 </div>
               </div>
 
-              {/* Tablet Navigation (md to lg) */}
-              <div className="hidden md:flex lg:hidden items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => { setActiveTab('dashboard'); setOpenDropdown(null); }}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                      activeTab === 'dashboard'
-                        ? 'bg-[#e8f0fe] text-[#1967d2] font-medium border-b-2 border-[#1a73e8]'
-                        : 'text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] font-medium'
-                    }`}
-                  >
-                    <Activity className="w-3.5 h-3.5 text-[#1a73e8]" />
-                    <span>Dashboard</span>
-                  </button>
+              {/* Mobile Tertiary Bar (< md) */}
+              <div className="flex md:hidden items-center justify-between gap-2 py-1.5">
+                <div className="flex items-center gap-1.5 min-w-0 text-xs">
+                  <span className="text-[#5f6368] whitespace-nowrap shrink-0">{toolMeta.shortTitle}</span>
+                  <ChevronRight className="w-3 h-3 text-[#80868b] shrink-0" />
+                  <span className="font-medium text-[#1967d2] truncate">{currentTertiary?.label}</span>
+                </div>
 
-                  <button
-                    type="button"
-                    onClick={() => { setActiveTab('orchestrator'); setOpenDropdown(null); }}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                      activeTab === 'orchestrator'
-                        ? 'bg-[#e8f0fe] text-[#1967d2] font-medium border-b-2 border-[#1a73e8]'
-                        : 'text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] font-medium'
-                    }`}
-                  >
-                    <Cpu className="w-3.5 h-3.5 text-[#1a73e8]" />
-                    <span>Orchestrator</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => { setActiveTab('results'); setOpenDropdown(null); }}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                      activeTab === 'results'
-                        ? 'bg-[#e8f0fe] text-[#1967d2] font-medium border-b-2 border-[#1a73e8]'
-                        : 'text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] font-medium'
-                    }`}
-                  >
-                    <Layers className="w-3.5 h-3.5 text-[#1a73e8]" />
-                    <span>Pages</span>
-                    {summary.crawledPages > 0 && (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-medium bg-[#e8eaed] text-[#3c4043]">
-                        {summary.crawledPages}
-                      </span>
-                    )}
-                  </button>
-
-                  {/* Tablet "More" Dropdown */}
-                  <div className="relative">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onToggleSuperMenu && (
                     <button
                       type="button"
-                      onClick={() => setOpenDropdown(openDropdown === 'more' ? null : 'more')}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md transition-colors cursor-pointer ${
-                        isMoreActive
-                          ? 'bg-[#e8f0fe] text-[#1967d2] font-medium border-b-2 border-[#1a73e8]'
-                          : openDropdown === 'more'
-                          ? 'bg-[#f1f3f4] text-[#202124]'
-                          : 'text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] font-medium'
+                      onClick={onToggleSuperMenu}
+                      className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-[#dadce0] bg-white text-[#3c4043] hover:bg-[#f1f3f4] cursor-pointer whitespace-nowrap"
+                    >
+                      Side Menu
+                    </button>
+                  )}
+
+                  {tertiaryItems.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setOpenDropdown(openDropdown === 'mobile' ? null : 'mobile')}
+                      className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                        openDropdown === 'mobile'
+                          ? 'bg-[#1a73e8] text-white border-[#1a73e8]'
+                          : 'bg-white text-[#3c4043] border-[#dadce0]'
                       }`}
                     >
-                      <Menu className="w-3.5 h-3.5 text-[#5f6368]" />
-                      <span>{isMoreActive ? `View: ${currentActive.label}` : 'More Views'}</span>
-                      <ChevronDown className={`w-3 h-3 transition-transform ${openDropdown === 'more' ? 'rotate-180' : ''}`} />
+                      {openDropdown === 'mobile' ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5 text-[#1a73e8]" />}
+                      <span>Sections</span>
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openDropdown === 'mobile' ? 'rotate-180' : ''}`} />
                     </button>
-
-                    {openDropdown === 'more' && (
-                      <div className="absolute left-0 mt-1.5 w-64 bg-white border border-[#dadce0] rounded-xl shadow-lg py-1.5 z-50 animate-in fade-in-50 zoom-in-95 max-h-80 overflow-y-auto">
-                        <div className="px-3 py-1 text-[10px] uppercase font-medium text-[#5f6368] tracking-wider border-b border-[#dadce0] mb-1">
-                          Pipeline & Analysis Modules
-                        </div>
-                        {moreItems.map(item => {
-                          const Icon = item.icon;
-                          const isSelected = activeTab === item.id;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => {
-                                setActiveTab(item.id);
-                                setOpenDropdown(null);
-                              }}
-                              className={`w-full text-left px-3 py-2 flex items-center justify-between text-xs transition-colors cursor-pointer ${
-                                isSelected ? 'bg-[#e8f0fe] text-[#1967d2] font-medium' : 'text-[#3c4043] hover:bg-[#f8f9fa]'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5">
-                                <Icon className={`w-4 h-4 ${isSelected ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                                <div>
-                                  <div className="font-medium text-[#202124]">{item.label}</div>
-                                  <div className="text-[10px] text-[#5f6368] font-normal">{item.description}</div>
-                                </div>
-                              </div>
-                              {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-[#1a73e8]" />}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="text-xs text-[#5f6368]">
-                  {summary.status === 'running' ? 'Crawling...' : 'Ready'}
+                  )}
                 </div>
               </div>
 
-              {/* Mobile Navigation (< md) - Zero Horizontal Scrollbars */}
-              <div className="flex md:hidden items-center justify-between gap-2">
-                {/* Active Tab Badge */}
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#e8f0fe] text-[#1967d2] text-xs font-medium truncate">
-                  <ActiveIcon className="w-3.5 h-3.5 text-[#1a73e8] shrink-0" />
-                  <span className="truncate">{currentActive.label}</span>
-                </div>
-
-                {/* Mobile Menu Toggle Button */}
-                <button
-                  type="button"
-                  onClick={() => setOpenDropdown(openDropdown === 'mobile' ? null : 'mobile')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer shrink-0 ${
-                    openDropdown === 'mobile'
-                      ? 'bg-[#1a73e8] text-white border-[#1a73e8]'
-                      : 'bg-white text-[#3c4043] hover:text-[#202124] border-[#dadce0] shadow-2xs'
-                  }`}
-                >
-                  {openDropdown === 'mobile' ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5 text-[#1a73e8]" />}
-                  <span>All Views</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openDropdown === 'mobile' ? 'rotate-180' : ''}`} />
-                </button>
-              </div>
-
-              {/* Mobile Full Dropdown Panel */}
+              {/* Mobile Tertiary Section Selector */}
               {openDropdown === 'mobile' && (
-                <div className="md:hidden absolute left-0 right-0 top-full mt-2 bg-white border border-[#dadce0] rounded-xl shadow-xl p-3 z-50 animate-in fade-in-50 zoom-in-95 max-h-[75vh] overflow-y-auto">
-                  {/* Category 1: Core */}
-                  <div className="mb-3">
-                    <div className="text-[10px] uppercase font-medium text-[#5f6368] tracking-wider px-2 mb-1">
-                      Core Operations
-                    </div>
-                    <div className="space-y-1">
-                      {NAV_ITEMS.filter(i => i.category === 'core').map(item => {
-                        const Icon = item.icon;
-                        const isSelected = activeTab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveTab(item.id);
-                              setOpenDropdown(null);
-                            }}
-                            className={`w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between text-xs transition-colors cursor-pointer min-h-[44px] ${
-                              isSelected ? 'bg-[#e8f0fe] text-[#1967d2] font-medium' : 'hover:bg-[#f8f9fa] text-[#3c4043]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <Icon className={`w-4 h-4 ${isSelected ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                              <div>
-                                <div className="font-medium text-[#202124]">{item.label}</div>
-                                <div className="text-[10px] text-[#5f6368]">{item.description}</div>
-                              </div>
-                            </div>
-                            {isSelected && <span className="text-[10px] font-medium text-[#1a73e8]">ACTIVE</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
+                <div className="md:hidden absolute left-0 right-0 top-full mt-1 bg-white border border-[#dadce0] rounded-lg shadow-lg p-2 z-50 space-y-1">
+                  <div className="px-2.5 py-1 text-[11px] font-medium text-[#5f6368] border-b border-[#eef1f4]">
+                    {toolMeta.domainLabel} · {toolMeta.title}
                   </div>
-
-                  {/* Category 2: Analysis */}
-                  <div className="mb-3">
-                    <div className="text-[10px] uppercase font-medium text-[#5f6368] tracking-wider px-2 mb-1">
-                      SEO & Graph Analytics
-                    </div>
-                    <div className="space-y-1">
-                      {NAV_ITEMS.filter(i => i.category === 'analysis').map(item => {
-                        const Icon = item.icon;
-                        const isSelected = activeTab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveTab(item.id);
-                              setOpenDropdown(null);
-                            }}
-                            className={`w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between text-xs transition-colors cursor-pointer min-h-[44px] ${
-                              isSelected ? 'bg-[#e8f0fe] text-[#1967d2] font-medium' : 'hover:bg-[#f8f9fa] text-[#3c4043]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <Icon className={`w-4 h-4 ${isSelected ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                              <div>
-                                <div className="font-medium text-[#202124]">{item.label}</div>
-                                <div className="text-[10px] text-[#5f6368]">{item.description}</div>
-                              </div>
-                            </div>
-                            {isSelected && <span className="text-[10px] font-medium text-[#1a73e8]">ACTIVE</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Category 3: Developer */}
-                  <div>
-                    <div className="text-[10px] uppercase font-medium text-[#5f6368] tracking-wider px-2 mb-1">
-                      Developer & Ingest
-                    </div>
-                    <div className="space-y-1">
-                      {NAV_ITEMS.filter(i => i.category === 'dev').map(item => {
-                        const Icon = item.icon;
-                        const isSelected = activeTab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveTab(item.id);
-                              setOpenDropdown(null);
-                            }}
-                            className={`w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between text-xs transition-colors cursor-pointer min-h-[44px] ${
-                              isSelected ? 'bg-[#e8f0fe] text-[#1967d2] font-medium' : 'hover:bg-[#f8f9fa] text-[#3c4043]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <Icon className={`w-4 h-4 ${isSelected ? 'text-[#1a73e8]' : 'text-[#5f6368]'}`} />
-                              <div>
-                                <div className="font-medium text-[#202124]">{item.label}</div>
-                                <div className="text-[10px] text-[#5f6368]">{item.description}</div>
-                              </div>
-                            </div>
-                            {isSelected && <span className="text-[10px] font-medium text-[#1a73e8]">ACTIVE</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  {tertiaryItems.map((item) => {
+                    const isActive = currentTertiary?.id === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectTertiaryTab(item.id);
+                          setOpenDropdown(null);
+                        }}
+                        className={`w-full text-left px-3 py-2.5 rounded-md flex items-center justify-between text-xs cursor-pointer min-h-[44px] ${
+                          isActive ? 'bg-[#e8f0fe] text-[#1967d2] font-medium' : 'text-[#3c4043] hover:bg-[#f8f9fa]'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-medium">{item.label}</div>
+                          {item.description && (
+                            <div className="text-[11px] text-[#5f6368] font-normal">{item.description}</div>
+                          )}
+                        </div>
+                        {isActive && <span className="text-[11px] font-medium text-[#1a73e8]">Active</span>}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
-            </div>
+            </nav>
           );
         })()}
       </div>

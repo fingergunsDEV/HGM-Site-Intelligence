@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   Search, 
   X, 
-  BarChart3,
   Home, 
   Sparkles, 
   Network, 
@@ -21,7 +20,10 @@ import {
   ArrowRight,
   CornerDownLeft,
   ChevronRight,
-  Check
+  Check,
+  KeyRound,
+  GitCompare,
+  FileText
 } from 'lucide-react';
 import { AppTabType } from '@/types/site-intelligence';
 
@@ -32,14 +34,13 @@ interface ToolItem {
   description: string;
   keywords: string[];
   icon: React.ComponentType<{ className?: string }>;
-  actionType?: 'tab' | 'copilot' | 'smtp' | 'fixall';
+  actionType?: 'tab' | 'copilot' | 'fixall';
 }
 
 interface ToolSwitcherModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectTab: (tab: AppTabType) => void;
-  onOpenSmtpModal?: () => void;
   onOpenSuperAdminChat?: () => void;
   onOpenFixAll?: () => void;
 }
@@ -48,7 +49,6 @@ export function ToolSwitcherModal({
   isOpen,
   onClose,
   onSelectTab,
-  onOpenSmtpModal,
   onOpenSuperAdminChat,
   onOpenFixAll
 }: ToolSwitcherModalProps) {
@@ -139,12 +139,30 @@ export function ToolSwitcherModal({
       actionType: 'tab'
     },
     {
-      id: 'google',
-      title: 'GA4 & Search Console',
+      id: 'transfer',
+      title: 'Data Transfer & Secured API Hub',
       category: 'Data & Schemas',
-      description: 'Google Analytics 4 top pages, Search Console queries, sitemaps & URL inspection',
-      keywords: ['google', 'analytics', 'ga4', 'search console', 'gsc', 'webmasters', 'traffic', 'clicks', 'impressions', 'sitemaps', 'inspection'],
-      icon: BarChart3,
+      description: 'Stage secured Bearer pull endpoints and push HMAC-signed JSON/files/ZIP to external apps',
+      keywords: ['transfer', 'api', 'secret', 'webhook', 'bearer', 'hmac', 'export', 'relay', 'json', 'zip'],
+      icon: KeyRound,
+      actionType: 'tab'
+    },
+    {
+      id: 'geo-diff',
+      title: 'AI Search (GEO) & Crawl Time Machine',
+      category: 'SEO & Crawling',
+      description: 'Synthesize llms.txt, audit AI crawler robots.txt policies & diff crawl snapshots',
+      keywords: ['llms', 'geo', 'aeo', 'robots', 'gptbot', 'diff', 'snapshot', 'compare', 'regression'],
+      icon: GitCompare,
+      actionType: 'tab'
+    },
+    {
+      id: 'executive',
+      title: 'Executive Dossiers, Watchlist & 1-Yr License',
+      category: 'SEO & Crawling',
+      description: 'White-label print/HTML reports, live watchlist monitor, competitor gap lab & 1-year seat license',
+      keywords: ['executive', 'report', 'dossier', 'pdf', 'watchlist', 'monitor', 'competitor', 'redirect', 'license', 'seat'],
+      icon: FileText,
       actionType: 'tab'
     },
     {
@@ -173,15 +191,6 @@ export function ToolSwitcherModal({
       keywords: ['architecture', 'docs', 'specs', 'python', 'diagram', 'flow', 'endpoints', 'system'],
       icon: Layers,
       actionType: 'tab'
-    },
-    {
-      id: 'smtp',
-      title: 'SMTP Mail Relay & Dispatch',
-      category: 'Communications',
-      description: 'Mail server configuration, live socket ping & automated crawl alerts',
-      keywords: ['smtp', 'mail', 'email', 'relay', 'alerts', 'notifications', 'ping', 'server'],
-      icon: Mail,
-      actionType: 'smtp'
     },
     {
       id: 'logs',
@@ -225,10 +234,6 @@ export function ToolSwitcherModal({
     handleClose();
     if (tool.actionType === 'copilot' && onOpenSuperAdminChat) {
       onOpenSuperAdminChat();
-      return;
-    }
-    if (tool.actionType === 'smtp' && onOpenSmtpModal) {
-      onSelectTab('smtp');
       return;
     }
     if (tool.actionType === 'fixall') {

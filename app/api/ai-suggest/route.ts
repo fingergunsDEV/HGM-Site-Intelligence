@@ -33,7 +33,7 @@ Generate a flawless, production-ready, fully expanded JSON-LD Schema (e.g. TechA
 Return ONLY valid JSON (no markdown fences, pure JSON).`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.7-flash',
+        model: 'gemini-3.8-flash',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
@@ -81,7 +81,7 @@ Return as JSON matching:
 }`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.7-flash',
+        model: 'gemini-3.8-flash',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',

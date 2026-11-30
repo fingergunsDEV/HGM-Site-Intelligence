@@ -94,13 +94,15 @@ export function FixAllModal({
     let filename = 'index.html';
     try {
       const parsed = new URL(pageResult.url);
-      let path = parsed.pathname;
-      if (path.endsWith('/')) path = path.slice(0, -1);
-      if (!path || path === '') {
+      let path = parsed.pathname.replace(/\/{2,}/g, '/');
+      if (!path || path === '/' || path === '/index.html' || path === '/index.htm') {
         filename = 'index.html';
+      } else if (path.endsWith('/')) {
+        const segments = path.slice(0, -1).split('/').filter(Boolean);
+        filename = (segments.length ? `${segments.join('_')}_index` : 'index') + '.html';
       } else {
-        const segments = path.split('/').filter(Boolean);
-        filename = segments.join('_') + '.html';
+        const segments = path.replace(/\.html?$/i, '').split('/').filter(Boolean);
+        filename = (segments.join('_') || 'index') + '.html';
       }
     } catch {
       filename = 'page.html';
@@ -133,6 +135,8 @@ export function FixAllModal({
           correctedHtml: p.correctedHtml,
           fixedIssues: p.fixedIssues,
           validationStatus: p.validationStatus,
+          healthScoreBefore: p.healthScoreBefore,
+          healthScoreAfter: p.healthScoreAfter,
           updatedMetadata: p.updatedMetadata
         })),
         baseUrl
@@ -174,12 +178,18 @@ export function FixAllModal({
                 <h2 className="text-sm sm:text-base font-semibold text-[#202124]">
                   Auto-Fix All Engine & Corrected HTML Generator
                 </h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-[#e6f4ea] text-[#137333] border border-[#ceead6] flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Validated 100% Health
-                </span>
+                {summary && (
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-medium border flex items-center gap-1 ${
+                    summary.overallHealthScoreAfter >= 90
+                      ? 'bg-[#e6f4ea] text-[#137333] border-[#ceead6]'
+                      : 'bg-[#fef7e0] text-[#b06000] border-[#fde293]'
+                  }`}>
+                    <CheckCircle2 className="w-3 h-3" /> {summary.overallHealthScoreAfter}% Verified Health
+                  </span>
+                )}
               </div>
               <p className="text-xs text-[#5f6368]">
-                Rewrites full production HTML, injects Schema.org JSON-LD, fixes canonicals, title/meta & alt attributes for every sitemap URL.
+                Rewrites production HTML5, preserves/embeds Schema.org @graph JSON-LD, fixes canonicals, title/meta, robots directives & alt attributes.
               </p>
             </div>
           </div>
@@ -317,8 +327,8 @@ export function FixAllModal({
                         }`}>
                           {item.updatedMetadata.pageType}
                         </span>
-                        <span className={`text-[10px] font-mono ${isSelected ? 'text-[#137333]' : 'text-[#137333]'}`}>
-                          Score: 100%
+                        <span className={`text-[10px] font-mono ${item.healthScoreAfter >= 90 ? 'text-[#137333]' : 'text-[#b06000]'}`}>
+                          Score: {item.healthScoreAfter}%
                         </span>
                       </div>
                     </div>
@@ -411,6 +421,19 @@ export function FixAllModal({
                   <Code2 className="w-3.5 h-3.5" />
                   <span>Embedded JSON-LD Schema</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('original')}
+                  className={`py-2.5 border-b-2 flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    activeTab === 'original'
+                      ? 'border-[#1a73e8] text-[#1a73e8]'
+                      : 'border-transparent text-[#5f6368] hover:text-[#202124]'
+                  }`}
+                >
+                  <FileCheck2 className="w-3.5 h-3.5" />
+                  <span>Original Source HTML</span>
+                </button>
               </div>
 
               {/* Tab Contents */}
@@ -418,8 +441,8 @@ export function FixAllModal({
                 {activeTab === 'corrected' && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-[11px] text-[#9aa0a6] pb-2 border-b border-[#3c4043]">
-                      <span>Full Validated HTML Document ({selectedPageResult.correctedHtml.length.toLocaleString()} characters)</span>
-                      <span className="text-[#81c995]">✓ Injected Meta, Clean H1, Alt Tags & Schema.org</span>
+                      <span>Full Validated HTML5 Document ({selectedPageResult.correctedHtml.length.toLocaleString()} characters)</span>
+                      <span className="text-[#81c995]">✓ Canonical, H1, Alt Tags, Robots Directives & Schema.org Verified</span>
                     </div>
                     <pre className="whitespace-pre overflow-x-auto text-[#81c995] leading-relaxed font-mono">
                       {selectedPageResult.correctedHtml}
@@ -430,15 +453,25 @@ export function FixAllModal({
                 {activeTab === 'fixes' && (
                   <div className="space-y-4 font-sans text-[#202124]">
                     <div className="p-4 bg-white rounded-md border border-[#dadce0] space-y-3">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
                         <div className="flex items-center gap-2">
-                          <CheckCircle2 className="w-5 h-5 text-[#137333]" />
+                          {selectedPageResult.updatedMetadata.issues.length === 0 ? (
+                            <CheckCircle2 className="w-5 h-5 text-[#137333]" />
+                          ) : (
+                            <AlertTriangle className="w-5 h-5 text-[#b06000]" />
+                          )}
                           <h4 className="text-sm font-medium text-[#202124]">
-                            Audit Verification: 100% Passed (0 Errors Remaining)
+                            {selectedPageResult.updatedMetadata.issues.length === 0
+                              ? 'Audit Verification: Passed All Checks (0 Issues Remaining)'
+                              : `Post-Fix Audit: ${selectedPageResult.updatedMetadata.issues.length} Editorial/Technical Advisory Remaining`}
                           </h4>
                         </div>
-                        <span className="px-2.5 py-1 rounded text-xs font-mono font-medium bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
-                          Health Score: {selectedPageResult.healthScoreBefore}% → 100%
+                        <span className={`px-2.5 py-1 rounded text-xs font-mono font-medium border ${
+                          selectedPageResult.healthScoreAfter >= 90
+                            ? 'bg-[#e6f4ea] text-[#137333] border-[#ceead6]'
+                            : 'bg-[#fef7e0] text-[#b06000] border-[#fde293]'
+                        }`}>
+                          Health Score: {selectedPageResult.healthScoreBefore}% → {selectedPageResult.healthScoreAfter}%
                         </span>
                       </div>
 
@@ -446,15 +479,40 @@ export function FixAllModal({
                         <h5 className="text-xs font-medium text-[#5f6368] uppercase tracking-wider">
                           Modifications Applied to this Document:
                         </h5>
-                        <ul className="space-y-1.5">
-                          {selectedPageResult.fixedIssues.map((fix, idx) => (
-                            <li key={idx} className="flex items-start gap-2 text-xs text-[#3c4043] bg-[#f8fafd] p-2 rounded border border-[#dadce0]">
-                              <Check className="w-4 h-4 text-[#137333] shrink-0 mt-0.5" />
-                              <span>{fix}</span>
-                            </li>
-                          ))}
-                        </ul>
+                        {selectedPageResult.fixedIssues.length === 0 ? (
+                          <p className="text-xs text-[#5f6368] bg-[#f8fafd] p-2.5 rounded border border-[#dadce0]">
+                            No HTML head/tag rewrites needed — existing document structure and schema already matched standards.
+                          </p>
+                        ) : (
+                          <ul className="space-y-1.5">
+                            {selectedPageResult.fixedIssues.map((fix, idx) => (
+                              <li key={idx} className="flex items-start gap-2 text-xs text-[#3c4043] bg-[#f8fafd] p-2 rounded border border-[#dadce0]">
+                                <Check className="w-4 h-4 text-[#137333] shrink-0 mt-0.5" />
+                                <span>{fix}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
+
+                      {selectedPageResult.updatedMetadata.issues.length > 0 && (
+                        <div className="space-y-2 pt-2">
+                          <h5 className="text-xs font-medium text-[#b06000] uppercase tracking-wider">
+                            Remaining Advisories (Require Content / Server Changes):
+                          </h5>
+                          <ul className="space-y-1.5">
+                            {selectedPageResult.updatedMetadata.issues.map((iss, idx) => (
+                              <li key={idx} className="flex items-start gap-2 text-xs text-[#3c4043] bg-[#fef7e0]/50 p-2 rounded border border-[#fde293]">
+                                <AlertTriangle className="w-4 h-4 text-[#b06000] shrink-0 mt-0.5" />
+                                <div>
+                                  <span className="font-mono font-semibold text-[#202124]">{iss.code}:</span>{' '}
+                                  <span>{iss.message}</span>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
 
                     <div className="p-4 bg-white rounded-md border border-[#dadce0] space-y-2">
@@ -462,7 +520,7 @@ export function FixAllModal({
                         Optimized Search Snippet Preview:
                       </h5>
                       <div className="p-3 bg-[#f8fafd] rounded-md border border-[#dadce0] space-y-1">
-                        <div className="text-xs text-[#5f6368] font-mono">{selectedPageResult.url}</div>
+                        <div className="text-xs text-[#5f6368] font-mono">{selectedPageResult.updatedMetadata.canonicalUrl || selectedPageResult.url}</div>
                         <div className="text-sm font-medium text-[#1a73e8] hover:underline cursor-pointer">
                           {selectedPageResult.updatedMetadata.title}
                         </div>
@@ -478,10 +536,26 @@ export function FixAllModal({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-[11px] text-[#9aa0a6] pb-2 border-b border-[#3c4043]">
                       <span>Schema.org JSON-LD Object (Embedded inside &lt;head&gt;)</span>
-                      <span className="text-[#8ab4f8]">@type: {selectedPageResult.updatedMetadata.schemaJson?.['@type'] || 'WebPage'}</span>
+                      <span className="text-[#8ab4f8]">
+                        {Array.isArray(selectedPageResult.updatedMetadata.schemaJson?.['@graph'])
+                          ? `@graph (${selectedPageResult.updatedMetadata.schemaJson['@graph'].length} linked entities)`
+                          : `@type: ${selectedPageResult.updatedMetadata.schemaJson?.['@type'] || selectedPageResult.updatedMetadata.pageType || 'WebPage'}`}
+                      </span>
                     </div>
                     <pre className="whitespace-pre overflow-x-auto text-[#8ab4f8] leading-relaxed font-mono">
                       {JSON.stringify(selectedPageResult.updatedMetadata.schemaJson || {}, null, 2)}
+                    </pre>
+                  </div>
+                )}
+
+                {activeTab === 'original' && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] text-[#9aa0a6] pb-2 border-b border-[#3c4043]">
+                      <span>Original Crawled HTML Source ({selectedPageResult.originalHtml.length.toLocaleString()} characters)</span>
+                      <span className="text-[#f28b82]">Pre-Fix Baseline ({selectedPageResult.healthScoreBefore}% Health)</span>
+                    </div>
+                    <pre className="whitespace-pre overflow-x-auto text-[#e8eaed] leading-relaxed font-mono">
+                      {selectedPageResult.originalHtml || 'No raw HTML snapshot captured prior to generation.'}
                     </pre>
                   </div>
                 )}
@@ -506,7 +580,7 @@ export function FixAllModal({
               <span>{appliedToState ? 'Applied to Application State!' : 'Apply All Fixes to Main Results'}</span>
             </button>
             <span className="text-xs text-[#5f6368] hidden sm:inline">
-              Updates all audit tabs, resolves issues, and recalculates 100% health score.
+              Updates all audit tabs, applies verified schemas, and recalculates post-fix health scores.
             </span>
           </div>
 

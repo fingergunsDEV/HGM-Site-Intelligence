@@ -15,18 +15,28 @@ import { LogMessage, LogLevel } from '@/types/site-intelligence';
 interface LogStreamProps {
   logs: LogMessage[];
   onClearLogs: () => void;
+  activeSubView?: string;
+  onSubViewChange?: (view: string) => void;
 }
 
 const emptySubscribe = () => () => {};
 
-export function LogStream({ logs, onClearLogs }: LogStreamProps) {
+export function LogStream({ logs, onClearLogs, activeSubView, onSubViewChange }: LogStreamProps) {
   const isClient = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
   const [autoScroll, setAutoScroll] = useState(true);
-  const [selectedLevel, setSelectedLevel] = useState<string>('ALL');
+  const [internalSelectedLevel, setInternalSelectedLevel] = useState<string>('ALL');
+  const selectedLevel =
+    activeSubView && ['ALL', 'INFO', 'SUCCESS', 'WARN', 'ERROR'].includes(activeSubView)
+      ? activeSubView
+      : internalSelectedLevel;
+  const setSelectedLevel = (next: string) => {
+    setInternalSelectedLevel(next);
+    onSubViewChange?.(next);
+  };
   const [searchTerm, setSearchTerm] = useState('');
   const [copied, setCopied] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);

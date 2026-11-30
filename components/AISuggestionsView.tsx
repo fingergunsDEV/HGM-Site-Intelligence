@@ -20,12 +20,14 @@ interface AISuggestionsViewProps {
   suggestions: AISuggestion[];
   pages: PageMetadata[];
   onRefreshSuggestions?: () => void;
+  activeSubView?: string;
 }
 
 export function AISuggestionsView({
   suggestions,
   pages,
   onRefreshSuggestions,
+  activeSubView,
 }: AISuggestionsViewProps) {
   const [selectedCluster, setSelectedCluster] = useState<string>('ALL');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -34,7 +36,9 @@ export function AISuggestionsView({
   const clusters = Array.from(new Set(suggestions.map(s => s.topicCluster)));
 
   const filteredSuggestions = suggestions.filter(s => {
-    return selectedCluster === 'ALL' || s.topicCluster === selectedCluster;
+    const matchesCluster = selectedCluster === 'ALL' || s.topicCluster === selectedCluster;
+    const matchesRelevance = activeSubView === 'HIGH' ? s.relevanceScore >= 0.8 : true;
+    return matchesCluster && matchesRelevance;
   });
 
   const handleCopyLinkTag = (sug: AISuggestion) => {

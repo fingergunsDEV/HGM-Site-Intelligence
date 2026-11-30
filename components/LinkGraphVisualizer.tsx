@@ -33,6 +33,8 @@ interface LinkGraphVisualizerProps {
   onSelectPage?: (page: PageMetadata) => void;
   onOpenAudit?: (page: PageMetadata) => void;
   onOpenSchema?: (page: PageMetadata) => void;
+  activeSubView?: string;
+  onSubViewChange?: (view: string) => void;
 }
 
 type LayoutPreset = 'organic' | 'radial' | 'hierarchical';
@@ -43,14 +45,24 @@ export function LinkGraphVisualizer({
   pages, 
   onSelectPage, 
   onOpenAudit, 
-  onOpenSchema 
+  onOpenSchema,
+  activeSubView,
+  onSubViewChange
 }: LinkGraphVisualizerProps) {
   const [selectedUrl, setSelectedUrl] = useState<string | null>(pages[0]?.url || null);
   const [hoveredUrl, setHoveredUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number>(1);
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [layoutPreset, setLayoutPreset] = useState<LayoutPreset>('organic');
-  const [viewMode, setViewMode] = useState<ViewLayoutMode>('split');
+  const [internalViewMode, setInternalViewMode] = useState<ViewLayoutMode>('split');
+  const viewMode: ViewLayoutMode =
+    activeSubView === 'split' || activeSubView === 'expanded' || activeSubView === 'fullscreen'
+      ? activeSubView
+      : internalViewMode;
+  const setViewMode = (next: ViewLayoutMode) => {
+    setInternalViewMode(next);
+    onSubViewChange?.(next);
+  };
   const [highlightMode, setHighlightMode] = useState<HighlightMode>('all');
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');

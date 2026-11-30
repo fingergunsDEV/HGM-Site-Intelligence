@@ -9,27 +9,124 @@ import {
   ShieldCheck, 
   Upload, 
   HelpCircle, 
-  Info,
-  Clock,
-  Zap,
-  FolderOpen
+  Info, 
+  Clock, 
+  Zap, 
+  FolderOpen,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Globe,
+  ExternalLink,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  FileText,
+  FileCode2
 } from 'lucide-react';
 import { CrawlConfig } from '@/types/site-intelligence';
+import { safeParseJsonResponse } from '@/lib/utils';
 
 interface ConfigPanelProps {
   config: CrawlConfig;
   setConfig: React.Dispatch<React.SetStateAction<CrawlConfig>>;
   isRunning: boolean;
+  onImportSitemap?: (url?: string, xmlContent?: string) => Promise<void>;
 }
 
-export function ConfigPanel({ config, setConfig, isRunning }: ConfigPanelProps) {
+export function ConfigPanel({ config, setConfig, isRunning, onImportSitemap }: ConfigPanelProps) {
   const [activeTab, setActiveTab] = useState<'general' | 'performance' | 'modules' | 'advanced'>('general');
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [showPasteXml, setShowPasteXml] = useState(false);
+  const [pastedXml, setPastedXml] = useState('');
+  const [verificationResult, setVerificationResult] = useState<{
+    success: boolean;
+    totalUrls?: number;
+    sampleUrls?: string[];
+    error?: string;
+    source?: string;
+  } | null>(null);
+  const [showSampleUrls, setShowSampleUrls] = useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleInputChange = (field: keyof CrawlConfig, value: any) => {
     setConfig(prev => ({
       ...prev,
       [field]: value
     }));
+  };
+
+  const handleVerifyLiveSitemap = async () => {
+    setIsVerifying(true);
+    setVerificationResult(null);
+    try {
+      const res = await fetch(`/api/crawl/sitemap-preview?url=${encodeURIComponent(config.sitemap)}&baseUrl=${encodeURIComponent(config.base_url)}`);
+      const parsed = await safeParseJsonResponse(res);
+      const data = parsed.data;
+      if (parsed.ok && data?.success) {
+        setVerificationResult({
+          success: true,
+          totalUrls: data.totalUrls,
+          sampleUrls: data.sampleUrls || [],
+          source: data.source
+        });
+      } else {
+        setVerificationResult({
+          success: false,
+          error: parsed.error || data?.error || 'Failed to parse live sitemap XML.'
+        });
+      }
+    } catch (err: any) {
+      setVerificationResult({
+        success: false,
+        error: err.message || 'Network error verifying remote sitemap'
+      });
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const handleImportClick = async () => {
+    if (!onImportSitemap) return;
+    setIsImporting(true);
+    try {
+      await onImportSitemap(config.sitemap);
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const content = event.target?.result as string;
+      if (content && onImportSitemap) {
+        setIsImporting(true);
+        try {
+          await onImportSitemap(file.name, content);
+        } finally {
+          setIsImporting(false);
+        }
+      }
+    };
+    reader.readAsText(file);
+    // Reset input so same file can be uploaded again if needed
+    e.target.value = '';
+  };
+
+  const handlePasteXmlSubmit = async () => {
+    if (!pastedXml.trim() || !onImportSitemap) return;
+    setIsImporting(true);
+    try {
+      await onImportSitemap('Pasted XML Content', pastedXml);
+      setShowPasteXml(false);
+      setPastedXml('');
+    } finally {
+      setIsImporting(false);
+    }
   };
 
   return (
@@ -131,28 +228,189 @@ export function ConfigPanel({ config, setConfig, isRunning }: ConfigPanelProps) 
                   </button>
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
                 <input
                   type="text"
-                  disabled={isRunning}
+                  disabled={isRunning || isImporting}
                   value={config.sitemap}
                   onChange={(e) => handleInputChange('sitemap', e.target.value)}
-                  placeholder="https://example.com/sitemap.xml or /path/to/sitemap.txt"
-                  className="flex-1 px-3 py-2 text-xs sm:text-sm bg-white border border-[#dadce0] rounded-md focus:outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] text-[#202124] disabled:opacity-60"
+                  placeholder="https://example.com/sitemap.xml or /path/to/sitemap.xml"
+                  className="flex-1 min-w-[200px] px-3 py-2 text-xs sm:text-sm bg-white border border-[#dadce0] rounded-md focus:outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] text-[#202124] disabled:opacity-60"
+                />
+                
+                {onImportSitemap && (
+                  <button
+                    type="button"
+                    disabled={isRunning || isImporting}
+                    onClick={handleImportClick}
+                    className="px-3 py-2 bg-[#1a73e8] hover:bg-[#1557b0] text-white rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer shadow-2xs shrink-0"
+                    title="Import genuine sitemap XML and crawl real pages directly"
+                  >
+                    {isImporting ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Importing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Import Real Sitemap</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={isRunning || isVerifying || isImporting}
+                  onClick={handleVerifyLiveSitemap}
+                  className="px-3 py-2 bg-white hover:bg-[#e8f0fe] border border-[#dadce0] text-[#1a73e8] rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer shadow-2xs shrink-0"
+                  title="Verify remote sitemap.xml directly on live server"
+                >
+                  {isVerifying ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Verifying...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Globe className="w-3.5 h-3.5" />
+                      <span>Verify Live XML</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Upload or Paste XML Bar */}
+              <div className="flex items-center gap-2 mt-2 pt-1.5">
+                <input 
+                  type="file" 
+                  ref={fileInputRef} 
+                  accept=".xml,.txt" 
+                  onChange={handleFileUpload} 
+                  className="hidden" 
                 />
                 <button
                   type="button"
-                  disabled={isRunning}
-                  onClick={() => alert('You can also upload and edit sitemaps in the Codebase & HTML Editor tab.')}
-                  className="px-3 py-2 bg-white hover:bg-[#f8fafd] border border-[#dadce0] text-[#3c4043] rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-60"
-                  title="Upload local sitemap file"
+                  disabled={isRunning || isImporting}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5f6368] hover:text-[#1a73e8] bg-[#f8f9fa] hover:bg-[#e8f0fe] px-2.5 py-1 rounded border border-[#dadce0] cursor-pointer transition-colors"
                 >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Upload</span>
+                  <Upload className="w-3 h-3" />
+                  <span>Upload .xml Sitemap</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isRunning || isImporting}
+                  onClick={() => setShowPasteXml(!showPasteXml)}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5f6368] hover:text-[#1a73e8] bg-[#f8f9fa] hover:bg-[#e8f0fe] px-2.5 py-1 rounded border border-[#dadce0] cursor-pointer transition-colors"
+                >
+                  <FileText className="w-3 h-3" />
+                  <span>{showPasteXml ? 'Hide XML Input' : 'Paste Raw XML'}</span>
                 </button>
               </div>
+
+              {/* Paste XML Expandable Box */}
+              {showPasteXml && (
+                <div className="mt-2 p-3 bg-[#f8fafd] border border-[#d2e3fc] rounded-lg space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#202124] flex items-center gap-1.5">
+                      <FileCode2 className="w-3.5 h-3.5 text-[#1a73e8]" />
+                      Paste Raw Sitemap XML
+                    </span>
+                    <span className="text-[10px] text-[#5f6368]">Supports &lt;urlset&gt; or &lt;sitemapindex&gt;</span>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={pastedXml}
+                    onChange={(e) => setPastedXml(e.target.value)}
+                    placeholder='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/page1</loc></url></urlset>'
+                    className="w-full p-2 bg-white border border-[#dadce0] rounded text-xs font-mono text-[#202124] focus:outline-none focus:border-[#1a73e8]"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowPasteXml(false)}
+                      className="px-2.5 py-1 text-xs text-[#5f6368] hover:text-[#202124] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!pastedXml.trim() || isImporting}
+                      onClick={handlePasteXmlSubmit}
+                      className="px-3 py-1 bg-[#1a73e8] hover:bg-[#1557b0] text-white rounded text-xs font-medium cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {isImporting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+                      <span>Parse & Import XML</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Real Sitemap Verification Feedback */}
+              {verificationResult && (
+                <div className={`mt-2 p-2.5 rounded-md border text-xs ${
+                  verificationResult.success
+                    ? 'bg-[#e6f4ea] border-[#ceead6] text-[#137333]'
+                    : 'bg-[#fce8e6] border-[#fad2cf] text-[#c5221f]'
+                }`}>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-1.5 font-medium">
+                      {verificationResult.success ? (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#137333]" />
+                          <span>Live Remote XML Verified: Found {verificationResult.totalUrls} genuine URLs in sitemap!</span>
+                        </>
+                      ) : (
+                        <>
+                          <AlertCircle className="w-4 h-4 shrink-0 text-[#c5221f]" />
+                          <span>Sitemap Error: {verificationResult.error}</span>
+                        </>
+                      )}
+                    </div>
+                    {verificationResult.success && (
+                      <div className="flex items-center gap-2">
+                        {onImportSitemap && (
+                          <button
+                            type="button"
+                            disabled={isImporting}
+                            onClick={handleImportClick}
+                            className="px-2.5 py-1 bg-[#137333] hover:bg-[#0d652d] text-white rounded text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Import All {verificationResult.totalUrls} Pages</span>
+                          </button>
+                        )}
+                        {verificationResult.sampleUrls && verificationResult.sampleUrls.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowSampleUrls(!showSampleUrls)}
+                            className="text-[11px] underline font-medium hover:text-[#0d652d] flex items-center gap-0.5 cursor-pointer ml-1"
+                          >
+                            {showSampleUrls ? 'Hide' : `View ${Math.min(verificationResult.sampleUrls.length, 15)} Sample URLs`}
+                            {showSampleUrls ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {showSampleUrls && verificationResult.sampleUrls && (
+                    <div className="mt-2 pt-2 border-t border-[#ceead6] space-y-1 font-mono text-[11px] max-h-36 overflow-y-auto">
+                      {verificationResult.sampleUrls.map((u, idx) => (
+                        <div key={idx} className="truncate text-[#202124] hover:text-[#1a73e8] flex items-center gap-1">
+                          <span className="text-[#5f6368]">{idx + 1}.</span>
+                          <span className="truncate">{u}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <p className="text-[11px] text-[#5f6368] mt-1">
-                Standard XML sitemaps, nested sitemap indexes, or plaintext URL lists are supported.
+                Fetches real XML directly from remote host with live HTTP verification and XML tree extraction.
               </p>
             </div>
 
@@ -378,7 +636,7 @@ export function ConfigPanel({ config, setConfig, isRunning }: ConfigPanelProps) 
                 <input
                   type="number"
                   min="1"
-                  max="500"
+                  max="2500"
                   disabled={isRunning}
                   value={config.max_pages}
                   onChange={(e) => handleInputChange('max_pages', parseInt(e.target.value, 10) || 10)}

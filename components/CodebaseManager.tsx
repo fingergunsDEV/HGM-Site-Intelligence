@@ -34,7 +34,7 @@ import {
   FileJson,
   Braces
 } from 'lucide-react';
-import { CodebaseItem, PageMetadata, SmtpConfig, CrawlSummary } from '@/types/site-intelligence';
+import { CodebaseItem, PageMetadata, CrawlSummary } from '@/types/site-intelligence';
 import { 
   parseAndAuditHtml, 
   injectTitle, 
@@ -49,18 +49,18 @@ import JSZip from 'jszip';
 
 interface CodebaseManagerProps {
   onPushPageToCrawler: (page: PageMetadata) => void;
-  onOpenSmtpModalForPage?: (page: PageMetadata) => void;
   onOpenAuditDrawer?: (page: PageMetadata) => void;
   onOpenSchemaModal?: (page: PageMetadata) => void;
-  smtpConfig?: SmtpConfig;
+  activeSubView?: string;
+  onSubViewChange?: (view: string) => void;
 }
 
 export function CodebaseManager({
   onPushPageToCrawler,
-  onOpenSmtpModalForPage,
   onOpenAuditDrawer,
   onOpenSchemaModal,
-  smtpConfig
+  activeSubView,
+  onSubViewChange,
 }: CodebaseManagerProps) {
   // File tree state
   const [files, setFiles] = useState<CodebaseItem[]>(() => {
@@ -98,7 +98,15 @@ export function CodebaseManager({
   });
 
   // Editor View Mode: 'code' | 'preview' | 'split'
-  const [viewMode, setViewMode] = useState<'code' | 'preview' | 'split'>('split');
+  const [internalViewMode, setInternalViewMode] = useState<'code' | 'preview' | 'split'>('split');
+  const viewMode: 'code' | 'preview' | 'split' =
+    activeSubView === 'code' || activeSubView === 'preview' || activeSubView === 'split'
+      ? activeSubView
+      : internalViewMode;
+  const setViewMode = (next: 'code' | 'preview' | 'split') => {
+    setInternalViewMode(next);
+    onSubViewChange?.(next);
+  };
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -925,10 +933,10 @@ export function CodebaseManager({
                 </div>
               </div>
 
-              {/* Tag Checklist */}
+              {/* Technical Tag Telemetry */}
               <div className="space-y-1.5 text-xs font-mono">
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Technical Tags Status:
+                  Technical Tags Telemetry:
                 </div>
 
                 <div className="flex items-center justify-between p-1.5 rounded bg-slate-50 border border-slate-200">
@@ -1009,17 +1017,6 @@ export function CodebaseManager({
                   <Play className="w-3.5 h-3.5" />
                   <span>Push to Site Crawler & Graph</span>
                 </button>
-
-                {onOpenSmtpModalForPage && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenSmtpModalForPage(currentAudit)}
-                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold border border-slate-200 transition-colors cursor-pointer"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Email Audit via SMTP</span>
-                  </button>
-                )}
 
                 {onOpenAuditDrawer && (
                   <button

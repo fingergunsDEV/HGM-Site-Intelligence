@@ -31,6 +31,8 @@ interface SeoHeatmapProps {
   onOpenAudit?: (page: PageMetadata) => void;
   onOpenSchema?: (page: PageMetadata) => void;
   onStartCrawl?: () => void;
+  activeSubView?: string;
+  onSubViewChange?: (view: string) => void;
 }
 
 type HeatmapMetricMode = 'overall' | 'critical' | 'content' | 'links';
@@ -55,10 +57,37 @@ export function SeoHeatmap({
   pages,
   onOpenAudit,
   onOpenSchema,
-  onStartCrawl
+  onStartCrawl,
+  activeSubView,
+  onSubViewChange
 }: SeoHeatmapProps) {
-  const [metricMode, setMetricMode] = useState<HeatmapMetricMode>('overall');
-  const [layoutMode, setLayoutMode] = useState<ViewLayoutMode>('matrix');
+  const [internalMetricMode, setInternalMetricMode] = useState<HeatmapMetricMode>('overall');
+  const [internalLayoutMode, setInternalLayoutMode] = useState<ViewLayoutMode>('matrix');
+  const metricMode: HeatmapMetricMode =
+    activeSubView === 'critical' || activeSubView === 'content' || activeSubView === 'links'
+      ? activeSubView
+      : activeSubView === 'matrix' || activeSubView === 'tree'
+      ? 'overall'
+      : internalMetricMode;
+  const layoutMode: ViewLayoutMode =
+    activeSubView === 'matrix' || activeSubView === 'tree'
+      ? activeSubView
+      : internalLayoutMode;
+  const setMetricMode = (next: HeatmapMetricMode) => {
+    setInternalMetricMode(next);
+    if (next === 'critical' || next === 'content' || next === 'links') {
+      onSubViewChange?.(next);
+    } else {
+      onSubViewChange?.(layoutMode === 'tree' ? 'tree' : 'matrix');
+    }
+  };
+  const setLayoutMode = (next: ViewLayoutMode) => {
+    setInternalLayoutMode(next);
+    if (next === 'matrix' || next === 'tree') {
+      setInternalMetricMode('overall');
+      onSubViewChange?.(next);
+    }
+  };
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedSection, setSelectedSection] = useState<string>('ALL');
   const [selectedSeverityFilter, setSelectedSeverityFilter] = useState<string>('ALL');
@@ -958,10 +987,10 @@ export function SeoHeatmap({
                 </div>
               </div>
 
-              {/* Detected Issues Checklist */}
+              {/* Diagnostic Defect Breakdown */}
               <div className="space-y-2">
                 <div className="text-xs font-bold text-slate-800 uppercase tracking-wider font-mono flex items-center justify-between">
-                  <span>Detected Issues ({selectedNode.page.issues.length})</span>
+                  <span>Diagnostic Findings ({selectedNode.page.issues.length})</span>
                   {selectedNode.criticalCount > 0 && (
                     <span className="text-rose-600 text-[10px] font-bold">Action Required</span>
                   )}

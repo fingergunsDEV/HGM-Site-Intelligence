@@ -1,5 +1,13 @@
+import * as cheerio from 'cheerio';
 import { PageMetadata, AuditIssue, PageType, CodebaseItem } from '@/types/site-intelligence';
 import { auditPage, generateSchema } from './crawler-engine';
+import {
+  auditImagesSeparatingChrome,
+  detectPageLanguage,
+  detectPageType,
+  extractAllJsonLd,
+  normalizeCrawlUrl
+} from './site-intel-helpers';
 
 /**
  * Parses raw HTML string into structured PageMetadata and runs technical SEO audit
@@ -8,128 +16,90 @@ export function parseAndAuditHtml(
   html: string,
   urlOrPath: string = 'https://holisticgrowthmarketing.com/custom-page.html'
 ): PageMetadata {
-  let url = urlOrPath;
-  if (!url.startsWith('http://') && !url.startsWith('https://')) {
-    url = `https://holisticgrowthmarketing.com${url.startsWith('/') ? url : '/' + url}`;
+  let rawUrl = urlOrPath;
+  if (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://')) {
+    rawUrl = `https://holisticgrowthmarketing.com${rawUrl.startsWith('/') ? rawUrl : '/' + rawUrl}`;
   }
+  const url = normalizeCrawlUrl(rawUrl) || rawUrl;
+  const $ = cheerio.load(html);
 
-  // 1. Extract <title>
-  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const title = titleMatch ? titleMatch[1].trim() : '';
+  const title = $('title').first().text().trim();
+  const metaDescription =
+    $('meta[name="description"]').attr('content')?.trim() ||
+    $('meta[property="og:description"]').attr('content')?.trim() ||
+    '';
+  const rawCanonical = $('link[rel="canonical"]').attr('href')?.trim() || '';
+  const canonicalUrl = rawCanonical ? normalizeCrawlUrl(rawCanonical, url) || rawCanonical : '';
 
-  // 2. Extract <meta name="description">
-  const descMatch = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']*)["'][^>]*>/i) ||
-                    html.match(/<meta[^>]*content=["']([^"']*)["'][^>]*name=["']description["'][^>]*>/i);
-  const metaDescription = descMatch ? descMatch[1].trim() : '';
+  const ogTitle = $('meta[property="og:title"]').attr('content')?.trim();
+  const ogDescription = $('meta[property="og:description"]').attr('content')?.trim();
+  const ogImage = $('meta[property="og:image"]').attr('content')?.trim();
 
-  // 3. Extract <link rel="canonical">
-  const canonicalMatch = html.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']*)["'][^>]*>/i) ||
-                         html.match(/<link[^>]*href=["']([^"']*)["'][^>]*rel=["']canonical["'][^>]*>/i);
-  const canonicalUrl = canonicalMatch ? canonicalMatch[1].trim() : '';
-
-  // 4. Extract OpenGraph & Twitter
-  const ogTitleMatch = html.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']*)["'][^>]*>/i);
-  const ogDescMatch = html.match(/<meta[^>]*property=["']og:description["'][^>]*content=["']([^"']*)["'][^>]*>/i);
-  const ogImageMatch = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']*)["'][^>]*>/i);
-
-  // 5. Extract Headings (H1, H2)
   const h1: string[] = [];
-  const h1Regex = /<h1[^>]*>([\s\S]*?)<\/h1>/gi;
-  let match;
-  while ((match = h1Regex.exec(html)) !== null) {
-    const text = match[1].replace(/<[^>]+>/g, '').trim();
-    if (text) h1.push(text);
-  }
+  $('h1').each((_, el) => {
+    const t = $(el).text().trim();
+    if (t) h1.push(t);
+  });
 
   const h2: string[] = [];
-  const h2Regex = /<h2[^>]*>([\s\S]*?)<\/h2>/gi;
-  while ((match = h2Regex.exec(html)) !== null) {
-    const text = match[1].replace(/<[^>]+>/g, '').trim();
-    if (text) h2.push(text);
-  }
+  $('h2').each((_, el) => {
+    const t = $(el).text().trim();
+    if (t) h2.push(t);
+  });
 
-  // 6. Extract Images & Check Alt attributes
-  const imgRegex = /<img\s+([^>]*?)>/gi;
-  let totalImages = 0;
-  let imagesWithoutAlt = 0;
-  while ((match = imgRegex.exec(html)) !== null) {
-    totalImages++;
-    const attrs = match[1];
-    const hasAlt = /alt=["']([^"']*)["']/i.test(attrs);
-    if (!hasAlt) {
-      imagesWithoutAlt++;
-    } else {
-      const altVal = attrs.match(/alt=["']([^"']*)["']/i)?.[1]?.trim();
-      if (!altVal) imagesWithoutAlt++;
-    }
-  }
+  const imgAudit = auditImagesSeparatingChrome($, url);
 
-  // 7. Extract Links
-  const extractedLinks: string[] = [];
-  const linkRegex = /<a\s+[^>]*href=["']([^"']+)["'][^>]*>/gi;
-  while ((match = linkRegex.exec(html)) !== null) {
-    const href = match[1].trim();
-    if (href && !href.startsWith('#') && !href.startsWith('javascript:') && !href.startsWith('mailto:')) {
-      if (!extractedLinks.includes(href)) {
-        extractedLinks.push(href);
+  const linkSet = new Set<string>();
+  $('a[href]').each((_, el) => {
+    const href = $(el).attr('href')?.trim();
+    if (
+      href &&
+      !href.startsWith('#') &&
+      !href.startsWith('javascript:') &&
+      !href.startsWith('mailto:') &&
+      !href.startsWith('tel:')
+    ) {
+      const normalized = normalizeCrawlUrl(href, url);
+      if (normalized && normalized !== url) {
+        linkSet.add(normalized);
       }
     }
-  }
+  });
+  const extractedLinks = Array.from(linkSet);
 
-  // 8. Extract & Validate JSON-LD Schema
-  let schemaValid = false;
-  let schemaJson: Record<string, any> = {};
-  const schemaRegex = /<script\s+[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  while ((match = schemaRegex.exec(html)) !== null) {
-    try {
-      const rawJson = match[1].trim();
-      if (rawJson) {
-        const parsed = JSON.parse(rawJson);
-        schemaJson = parsed;
-        if (parsed['@context'] && parsed['@type']) {
-          schemaValid = true;
-        }
-      }
-    } catch {
-      schemaValid = false;
-    }
-  }
+  // Extract & preserve all JSON-LD blocks (including @graph) before modifying DOM
+  const { schemaJson: extractedSchemaJson, hasExistingSchema, schemaTypes } = extractAllJsonLd($);
 
-  // 9. Estimate Word Count (Strip HTML tags)
-  const bodyText = html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const $textCopy = cheerio.load(html);
+  $textCopy('script, style, noscript, svg').remove();
+  const bodyText = $textCopy('body').text().replace(/\s+/g, ' ').trim();
   const wordCount = bodyText ? bodyText.split(/\s+/).length : 0;
 
-  // 10. Infer PageType
-  let pageType: PageType = 'WebPage';
-  if (url.includes('/blog/') || url.includes('/guide') || url.includes('/article')) {
-    pageType = 'TechArticle';
-  } else if (url.includes('/services/') || url.includes('/service')) {
-    pageType = 'Service';
-  } else if (url.includes('/product/')) {
-    pageType = 'Product';
-  } else if (url.includes('/faq')) {
-    pageType = 'FAQPage';
-  } else if (url.endsWith('/') || url === 'https://holisticgrowthmarketing.com') {
-    pageType = 'Organization';
+  const language = detectPageLanguage(url, $, title);
+  const pageType = detectPageType(url, title, h1[0] || '', $, schemaTypes);
+
+  let baseOrigin = 'https://holisticgrowthmarketing.com';
+  try {
+    baseOrigin = new URL(url).origin;
+  } catch {
+    // keep default
   }
 
-  // If no schema was found in HTML, generate suggested structured schema
-  if (!schemaValid || Object.keys(schemaJson).length === 0) {
-    schemaJson = generateSchema({
-      url,
-      title: title || 'Web Page',
-      pageType,
-      metaDescription,
-      h1
-    }, 'https://holisticgrowthmarketing.com');
-  }
-
-
+  const schemaJson = hasExistingSchema
+    ? extractedSchemaJson
+    : generateSchema(
+        {
+          url,
+          title: title || 'Web Page',
+          pageType,
+          metaDescription,
+          h1,
+          wordCount,
+          language
+        },
+        baseOrigin
+      );
+  const schemaValid = Boolean(schemaJson && Object.keys(schemaJson).length > 0);
 
   // Assemble PageMetadata
   const metadata: PageMetadata = {
@@ -139,21 +109,26 @@ export function parseAndAuditHtml(
     canonicalUrl,
     h1,
     h2,
-    ogTitle: ogTitleMatch ? ogTitleMatch[1].trim() : undefined,
-    ogDescription: ogDescMatch ? ogDescMatch[1].trim() : undefined,
-    ogImage: ogImageMatch ? ogImageMatch[1].trim() : undefined,
+    ogTitle,
+    ogDescription,
+    ogImage,
     wordCount,
     statusCode: 200,
-    loadTimeMs: 145,
+    loadTimeMs: 0,
     pageType,
+    language,
     inlinksCount: 1,
     outlinksCount: extractedLinks.length,
     schemaValid,
+    hasExistingSchema,
     schemaJson,
     issues: [],
     extractedLinks,
-    imagesWithoutAlt,
-    totalImages
+    imagesWithoutAlt: imgAudit.imagesWithoutAlt,
+    totalImages: imgAudit.totalImages,
+    contentImagesWithoutAlt: imgAudit.contentImagesWithoutAlt,
+    templateImagesWithoutAlt: imgAudit.templateChromeImagesWithoutAlt,
+    rawHtml: html
   };
 
   // Run audit engine
@@ -513,5 +488,169 @@ Disallow: /api/
 Disallow: /checkout/
 
 Sitemap: https://holisticgrowthmarketing.com/sitemap.xml`
+  },
+  {
+    id: 'file-styles-css',
+    name: 'styles.css',
+    path: '/styles.css',
+    type: 'file',
+    extension: 'css',
+    parentId: 'root-dir',
+    size: 8740,
+    lastModified: 'Today',
+    content: `/* Site Intelligence Platform — Pure CSS Design System */
+:root {
+  --bg-primary: #0f172a;
+  --bg-secondary: #1e293b;
+  --text-primary: #f8fafc;
+  --accent-cyan: #06b6d4;
+  --accent-blue: #3b82f6;
+  --accent-emerald: #10b981;
+}
+body { font-family: sans-serif; background: var(--bg-primary); color: var(--text-primary); }`
+  },
+  {
+    id: 'file-app-js',
+    name: 'app.js',
+    path: '/app.js',
+    type: 'file',
+    extension: 'js',
+    parentId: 'root-dir',
+    size: 18600,
+    lastModified: 'Today',
+    content: `// Site Intelligence Platform — Pure Vanilla JS Controller
+document.addEventListener('DOMContentLoaded', () => {
+  console.log('[Site Intelligence] Pure Vanilla Web Engine initialized.');
+});`
+  },
+  {
+    id: 'file-link-graph-js',
+    name: 'link_graph.js',
+    path: '/link_graph.js',
+    type: 'file',
+    extension: 'js',
+    parentId: 'root-dir',
+    size: 7400,
+    lastModified: 'Today',
+    content: `// Interactive HTML5 Canvas Link Graph Engine
+class LinkGraphVisualizer {
+  constructor(canvasId) {
+    this.canvas = document.getElementById(canvasId);
+  }
+}`
+  },
+  {
+    id: 'file-crawler-py',
+    name: 'crawler.py',
+    path: '/crawler.py',
+    type: 'file',
+    extension: 'py',
+    parentId: 'root-dir',
+    size: 15200,
+    lastModified: 'Today',
+    content: `#!/usr/bin/env python3
+"""Site Intelligence Platform — Python Multi-threaded Crawler"""
+import urllib.request, urllib.parse, re, json, gzip
+from html.parser import HTMLParser
+from concurrent.futures import ThreadPoolExecutor
+
+def crawl_site(sitemap_url, concurrency=6, max_pages=150):
+    print(f"Crawling sitemap {sitemap_url} with {concurrency} threads...")
+    return []`
+  },
+  {
+    id: 'file-audit-engine-py',
+    name: 'audit_engine.py',
+    path: '/audit_engine.py',
+    type: 'file',
+    extension: 'py',
+    parentId: 'root-dir',
+    size: 12700,
+    lastModified: 'Today',
+    content: `#!/usr/bin/env python3
+"""Site Intelligence Platform — Python SEO, AEO, and Schema Audit Engine"""
+def audit_page(page):
+    issues = []
+    # Audits Title, Meta Description, Headings, Schema.org, AEO/GEO
+    return issues`
+  },
+  {
+    id: 'file-schema-gen-py',
+    name: 'schema_generator.py',
+    path: '/schema_generator.py',
+    type: 'file',
+    extension: 'py',
+    parentId: 'root-dir',
+    size: 5900,
+    lastModified: 'Today',
+    content: `#!/usr/bin/env python3
+"""Site Intelligence Platform — Python Schema.org Synthesizer"""
+def generate_schema(page, base_url="https://holisticgrowthmarketing.com"):
+    return {
+        "@context": "https://schema.org",
+        "@type": page.get("pageType", "WebPage"),
+        "name": page.get("title")
+    }`
+  },
+  {
+    id: 'file-html-fixer-py',
+    name: 'html_fixer.py',
+    path: '/html_fixer.py',
+    type: 'file',
+    extension: 'py',
+    parentId: 'root-dir',
+    size: 6800,
+    lastModified: 'Today',
+    content: `#!/usr/bin/env python3
+"""Site Intelligence Platform — Python HTML Remediation Engine"""
+import re, json
+def fix_html(html, page_metadata, base_url="https://holisticgrowthmarketing.com"):
+    # Fixes titles, canonicals, alt tags, and embeds JSON-LD
+    return html, ["Remediated HTML markup"]`
+  },
+  {
+    id: 'file-server-py',
+    name: 'server.py',
+    path: '/server.py',
+    type: 'file',
+    extension: 'py',
+    parentId: 'root-dir',
+    size: 6300,
+    lastModified: 'Today',
+    content: `#!/usr/bin/env python3
+"""Site Intelligence Platform — Python HTTP Server & REST API"""
+import http.server, socketserver, json, os
+
+def run_server(port=3000):
+    print(f"Site Intelligence Platform (Python) listening on http://localhost:{port}")
+    # Hosts UI and REST endpoints`
+  },
+  {
+    id: 'file-cli-py',
+    name: 'cli.py',
+    path: '/cli.py',
+    type: 'file',
+    extension: 'py',
+    parentId: 'root-dir',
+    size: 2800,
+    lastModified: 'Today',
+    content: `#!/usr/bin/env python3
+"""Site Intelligence Platform — Python CLI Runner"""
+import argparse
+# python3 cli.py --sitemap https://holisticgrowthmarketing.com/sitemap.xml --output report.json`
+  },
+  {
+    id: 'file-requirements-txt',
+    name: 'requirements.txt',
+    path: '/requirements.txt',
+    type: 'file',
+    extension: 'txt',
+    parentId: 'root-dir',
+    size: 320,
+    lastModified: 'Today',
+    content: `# Optional Python enhancements
+beautifulsoup4>=4.12.0
+requests>=2.31.0
+google-genai>=2.4.0`
   }
 ];

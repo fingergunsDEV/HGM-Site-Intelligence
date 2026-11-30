@@ -164,7 +164,7 @@ export function AuthModal({
               ? 'Select your Google Account to sign in. Owner and authorized beta testers bypass all paywalls with unlimited access.'
               : mode === 'signup' 
               ? 'Sign up to unlock your 1 Free Live Crawler test with complete technical SEO auditing.'
-              : 'Sign in to access your crawler history, manage site schemas, or upgrade to Pro ($20/mo).')}
+              : 'Sign in to access your crawler history, manage site schemas, or activate a 1-Yr Single-Seat License ($240/yr).')}
           </p>
 
           {/* Quick Notice Banner */}
@@ -470,7 +470,7 @@ export function AuthModal({
                   No credit card required for 1st test
                 </span>
                 <span className="font-medium text-[#1a73e8]">
-                  Pro is $20/month
+                  1-Yr License: $240/yr (1 Seat)
                 </span>
               </div>
             </div>

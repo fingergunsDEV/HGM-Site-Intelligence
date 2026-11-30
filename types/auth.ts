@@ -1,4 +1,4 @@
-export type PlanTier = 'free' | 'payg' | 'pro' | 'superadmin' | 'beta';
+export type PlanTier = 'free' | 'payg' | 'pro' | 'annual' | 'superadmin' | 'beta';
 export type UserRole = 'owner' | 'superadmin' | 'beta_tester' | 'operator' | 'viewer';
 
 export interface TestUserPermissions {
@@ -21,6 +21,21 @@ export interface BetaTesterInvite {
   permissions: TestUserPermissions;
 }
 
+export interface SeatPackageRequest {
+  id: string;
+  requestedByEmail: string;
+  organizationName: string;
+  baseLicenseTerm: string;
+  baseAnnualPrice: number;
+  extraSeatsRequested: number;
+  perSeatAnnualPrice: number;
+  foldedTotalAnnualPrice: number;
+  assigneeEmails: string[];
+  notes?: string;
+  status: 'pending_fold_in' | 'approved_folded';
+  createdAt: string;
+}
+
 export interface UserAccount {
   id: string;
   name: string;
@@ -40,8 +55,20 @@ export interface UserAccount {
   createdAt: string;
   subscribedAt?: string;
   subscriptionRenewal?: string;
-  subscriptionPrice: string; // "1 Free Crawl + $1/crawl, $3/adv", "Super Admin VIP"
+  subscriptionPrice: string; // e.g. "$240/year • 1-Year Non-Exclusive (1 Seat)"
   paymentLast4?: string;
+  // 1-Year Non-Exclusive Single-Seat Licensing
+  licenseKey?: string;
+  licenseScope?: 'nonexclusive';
+  licenseTermDays?: number; // 365 days (1 year)
+  licenseExpiresAt?: string;
+  includedSeats?: number;   // 1 seat included by default
+  extraSeats?: number;      // Additional seats added or folded in
+  totalSeats?: number;      // includedSeats + extraSeats
+  activeSeatId?: string;    // Bound workstation seat identifier
+  activeSeatLabel?: string; // Friendly device/seat descriptor
+  assignedSeatEmails?: string[];
+  seatPackageRequests?: SeatPackageRequest[];
   testPermissions?: TestUserPermissions;
   testerPermissions?: TestUserPermissions;
   gcpConnected?: boolean;

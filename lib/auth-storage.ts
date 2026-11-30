@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import { UserAccount, BetaTesterInvite, TestUserPermissions } from '@/types/auth';
+import {
+  UserAccount,
+  BetaTesterInvite,
+  TestUserPermissions,
+  SeatPackageRequest
+} from '@/types/auth';
 
 // Both jgibsonwebdesign@gmail.com and jason@holisticgrowthmarketing.com are Super Admins with full access & no paywalls
 export const SUPER_ADMIN_EMAILS: string[] = [
@@ -8,9 +13,14 @@ export const SUPER_ADMIN_EMAILS: string[] = [
 ];
 export const OWNER_EMAIL = 'jgibsonwebdesign@gmail.com';
 
+export const ANNUAL_LICENSE_PRICE = 240; // $240 / 1 year for 1 non-exclusive seat
+export const EXTRA_SEAT_ANNUAL_PRICE = 90; // $90 / 1 year per extra seat (can be folded in at request)
+export const LICENSE_TERM_DAYS = 365;
+
 const STORAGE_KEY = 'site_intelligence_user_session';
 const USERS_DB_KEY = 'site_intelligence_registered_users';
 const BETA_TESTERS_KEY = 'site_intelligence_beta_testers';
+const DEVICE_SEAT_KEY = 'site_intelligence_device_seat_id';
 
 export const DEFAULT_TESTER_PERMISSIONS: TestUserPermissions = {
   allowedCrawls: 5,
@@ -262,18 +272,131 @@ export function isBetaTesterUser(user: UserAccount | null): boolean {
   return user.isBetaTester === true || user.tier === 'beta' || user.role === 'beta_tester' || isEmailInvitedBetaTester(user.email);
 }
 
-// General unlocked feature check (Super Admins, Pro, or Active balance)
+export function getOrCreateDeviceSeatId(): string {
+  if (typeof window === 'undefined') return 'server_seat';
+  try {
+    let existing = localStorage.getItem(DEVICE_SEAT_KEY);
+    if (!existing) {
+      existing = `seat_${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
+      localStorage.setItem(DEVICE_SEAT_KEY, existing);
+    }
+    return existing;
+  } catch {
+    return 'browser_seat_primary';
+  }
+}
+
+export function isAnnualLicenseActive(user: UserAccount | null): boolean {
+  if (!user) return false;
+  if (user.tier !== 'annual' && user.tier !== 'pro') return false;
+  if (user.licenseExpiresAt) {
+    const exp = new Date(user.licenseExpiresAt).getTime();
+    if (!Number.isNaN(exp) && exp <= Date.now()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function getLicenseStatus(user: UserAccount | null): {
+  isLicensed: boolean;
+  isExpired: boolean;
+  daysRemaining: number;
+  licenseKey: string | null;
+  licenseScope: 'nonexclusive';
+  includedSeats: number;
+  extraSeats: number;
+  totalSeats: number;
+  boundSeatId: string | null;
+  currentDeviceSeatId: string;
+  seatConflict: boolean;
+  expiresLabel: string;
+} {
+  const currentDeviceSeatId = getOrCreateDeviceSeatId();
+  if (!user) {
+    return {
+      isLicensed: false,
+      isExpired: false,
+      daysRemaining: 0,
+      licenseKey: null,
+      licenseScope: 'nonexclusive',
+      includedSeats: 1,
+      extraSeats: 0,
+      totalSeats: 1,
+      boundSeatId: null,
+      currentDeviceSeatId,
+      seatConflict: false,
+      expiresLabel: 'Not licensed'
+    };
+  }
+
+  const hasAnnualTier = user.tier === 'annual' || user.tier === 'pro';
+  const expMs = user.licenseExpiresAt ? new Date(user.licenseExpiresAt).getTime() : 0;
+  const nowMs = Date.now();
+  const isExpired = hasAnnualTier && expMs > 0 && expMs <= nowMs;
+  const isLicensed = isOwnerUser(user) || (hasAnnualTier && !isExpired);
+
+  let daysRemaining = 0;
+  if (isOwnerUser(user)) {
+    daysRemaining = 365;
+  } else if (hasAnnualTier && expMs > nowMs) {
+    daysRemaining = Math.max(1, Math.ceil((expMs - nowMs) / (1000 * 60 * 60 * 24)));
+  } else if (hasAnnualTier && !user.licenseExpiresAt) {
+    daysRemaining = 365;
+  }
+
+  const includedSeats = user.includedSeats ?? 1;
+  const extraSeats = user.extraSeats ?? 0;
+  const totalSeats = user.totalSeats ?? includedSeats + extraSeats;
+  const boundSeatId = user.activeSeatId || null;
+  const seatConflict =
+    !isOwnerUser(user) &&
+    hasAnnualTier &&
+    totalSeats === 1 &&
+    Boolean(boundSeatId) &&
+    boundSeatId !== currentDeviceSeatId &&
+    typeof window !== 'undefined';
+
+  const expiresLabel = isOwnerUser(user)
+    ? 'Perpetual Owner License'
+    : user.subscriptionRenewal ||
+      (user.licenseExpiresAt
+        ? new Date(user.licenseExpiresAt).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+          })
+        : '1-Year Term');
+
+  return {
+    isLicensed,
+    isExpired,
+    daysRemaining,
+    licenseKey: user.licenseKey || null,
+    licenseScope: 'nonexclusive',
+    includedSeats,
+    extraSeats,
+    totalSeats,
+    boundSeatId,
+    currentDeviceSeatId,
+    seatConflict,
+    expiresLabel
+  };
+}
+
+// General unlocked feature check (Super Admins, Active 1-Year Annual License, Beta, or Active balance)
 export function isUserFeatureUnlocked(user: UserAccount | null): boolean {
   if (!user) return false;
   if (isOwnerUser(user)) return true;
-  if (user.tier === 'pro' || user.tier === 'superadmin') return true;
+  if (isAnnualLicenseActive(user)) return true;
+  if (user.tier === 'superadmin') return true;
   if (user.isBetaTester) return true;
   if ((user.balance || 0) > 0) return true;
   return false;
 }
 
 // -------------------------------------------------------------
-// NEW PRICING ENGINE CHECKS ($1/crawl, $3/adv run, 1 free crawl)
+// PRICING & LICENSING ENGINE CHECKS (1-Year 1-Seat License + Trial/PAYG)
 // -------------------------------------------------------------
 
 export function canUserRunCrawl(user: UserAccount | null): { 
@@ -285,6 +408,11 @@ export function canUserRunCrawl(user: UserAccount | null): {
 } {
   // Super Admin: always allowed, zero cost
   if (isOwnerUser(user)) {
+    return { allowed: true, isFree: true, cost: 0 };
+  }
+
+  // Active 1-Year Annual License: unlimited crawls within 1-year non-exclusive term
+  if (isAnnualLicenseActive(user)) {
     return { allowed: true, isFree: true, cost: 0 };
   }
 
@@ -411,7 +539,7 @@ export function canUserRunAdvancedFeature(user: UserAccount | null, featureName:
     };
   }
 
-  if (user.tier === 'pro') {
+  if (isAnnualLicenseActive(user)) {
     return { allowed: true, cost: 0 };
   }
 
@@ -423,7 +551,7 @@ export function canUserRunAdvancedFeature(user: UserAccount | null, featureName:
   return { 
     allowed: false, 
     cost: 3, 
-    reason: `${featureName} costs $3 per run. Current balance: $${currentBalance.toFixed(2)}. Please add credits to run this feature.`, 
+    reason: `${featureName} is included in the 1-Year Annual License ($240/yr · 1 Seat) or $3 per Pay-As-You-Go run. Current balance: $${currentBalance.toFixed(2)}.`, 
     requiresPayment: true 
   };
 }
@@ -432,7 +560,7 @@ export function deductAdvancedFeatureCost(user: UserAccount | null): UserAccount
   if (!user) return null;
   if (isOwnerUser(user)) return user;
   if (isBetaTesterUser(user) && user.testPermissions?.canUseAdvanced) return user;
-  if (user.tier === 'pro') return user;
+  if (isAnnualLicenseActive(user)) return user;
 
   const currentBalance = user.balance || 0;
   const newBalance = Math.max(0, Number((currentBalance - 3).toFixed(2)));
@@ -463,7 +591,7 @@ export function recordAndDeductAdvancedUsage(featureName: string = 'Advanced Fea
     return { user, deducted: 0, remainingBalance: user.balance ?? 0 };
   }
 
-  if (user.tier === 'pro') {
+  if (isAnnualLicenseActive(user)) {
     return { user, deducted: 0, remainingBalance: user.balance ?? 0 };
   }
 
@@ -508,31 +636,31 @@ export function canUserExportData(user: UserAccount | null): { allowed: boolean;
   if (!user) {
     return { 
       allowed: false, 
-      reason: 'Data exports are locked on the 1 free crawl. Please sign in and add credit balance to unlock CSV and clean HTML exports.' 
+      reason: 'Data exports are locked on the 1 free crawl. Activate a 1-Year Single-Seat License ($240/yr) or add credits to unlock exports.' 
     };
   }
 
-  if (user.tier === 'pro' || (user.balance || 0) > 0 || user.tier === 'payg') {
+  if (isAnnualLicenseActive(user) || (user.balance || 0) > 0 || user.tier === 'payg') {
     return { allowed: true };
   }
 
   // If user is on the free crawl (0 balance, free tier)
   return { 
     allowed: false, 
-    reason: 'Data exports (CSV & Clean HTML ZIP) are not available on the 1 free crawl. Add credit balance ($1/crawl or $3/advanced) to unlock full downloads.' 
+    reason: 'Data exports (CSV, Executive Dossier & Clean HTML ZIP) are locked on the 1 free crawl. Activate your 1-Year Single-Seat License or add credits.' 
   };
 }
 
 export function canUserAccessCodebase(user: UserAccount | null): boolean {
   if (isOwnerUser(user)) return true;
   if (isBetaTesterUser(user)) return !!user?.testPermissions?.canAccessCodebase;
-  return user?.tier === 'pro';
+  return isAnnualLicenseActive(user);
 }
 
 export function canUserAccessCicd(user: UserAccount | null): boolean {
   if (isOwnerUser(user)) return true;
   if (isBetaTesterUser(user)) return !!user?.testPermissions?.canAccessCicd;
-  return user?.tier === 'pro';
+  return isAnnualLicenseActive(user);
 }
 
 export function addAccountCredits(user: UserAccount, amountDollars: number): UserAccount {
@@ -889,23 +1017,130 @@ export function createAccount(name: string, email: string): UserAccount {
   return newUser;
 }
 
-export function upgradeUserToPro(user: UserAccount, last4: string = '4242'): UserAccount {
+export function activateAnnualLicense(
+  user: UserAccount,
+  extraSeats: number = 0,
+  last4: string = '4242',
+  assigneeEmails: string[] = []
+): UserAccount {
+  const safeExtraSeats = Math.max(0, Math.min(50, Math.floor(extraSeats)));
   const now = new Date();
-  const renewal = new Date();
-  renewal.setMonth(renewal.getMonth() + 1);
+  const expiry = new Date(now.getTime() + LICENSE_TERM_DAYS * 24 * 60 * 60 * 1000);
+  const totalSeats = 1 + safeExtraSeats;
+  const totalAnnualPrice = ANNUAL_LICENSE_PRICE + safeExtraSeats * EXTRA_SEAT_ANNUAL_PRICE;
+  const seatId = getOrCreateDeviceSeatId();
+
+  const existingKey =
+    user.licenseKey ||
+    `SIP-1Y-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.random()
+      .toString(36)
+      .substring(2, 6)
+      .toUpperCase()}`;
+
+  const cleanAssignees = [
+    user.email,
+    ...assigneeEmails
+      .map((e) => e.trim().toLowerCase())
+      .filter((e) => e && e !== user.email.toLowerCase())
+  ].slice(0, totalSeats);
 
   const upgraded: UserAccount = {
     ...user,
-    tier: 'pro',
-    balance: (user.balance || 0) + 20,
+    tier: 'annual',
     subscribedAt: now.toISOString(),
-    subscriptionRenewal: renewal.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+    licenseExpiresAt: expiry.toISOString(),
+    licenseTermDays: LICENSE_TERM_DAYS,
+    licenseScope: 'nonexclusive',
+    licenseKey: existingKey,
+    includedSeats: 1,
+    extraSeats: safeExtraSeats,
+    totalSeats,
+    activeSeatId: seatId,
+    activeSeatLabel:
+      typeof navigator !== 'undefined'
+        ? `${navigator.platform || 'Web'} Workstation (${seatId})`
+        : `Workstation (${seatId})`,
+    assignedSeatEmails: cleanAssignees,
+    subscriptionRenewal: expiry.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    }),
     paymentLast4: last4,
-    subscriptionPrice: '$20/month • Unlimited Crawls'
+    subscriptionPrice: `$${totalAnnualPrice}/yr • 1-Year Non-Exclusive (${totalSeats} ${
+      totalSeats === 1 ? 'Seat' : 'Seats'
+    })`
   };
 
   saveStoredUser(upgraded);
   return upgraded;
+}
+
+export function upgradeUserToPro(user: UserAccount, last4: string = '4242'): UserAccount {
+  return activateAnnualLicense(user, 0, last4);
+}
+
+export function reassignSeatToCurrentDevice(user: UserAccount): UserAccount {
+  const seatId = getOrCreateDeviceSeatId();
+  const updated: UserAccount = {
+    ...user,
+    activeSeatId: seatId,
+    activeSeatLabel:
+      typeof navigator !== 'undefined'
+        ? `${navigator.platform || 'Web'} Workstation (${seatId})`
+        : `Workstation (${seatId})`
+  };
+  saveStoredUser(updated);
+  return updated;
+}
+
+export function recordSeatPackageRequest(
+  user: UserAccount,
+  request: SeatPackageRequest,
+  autoFoldSeats: boolean = false
+): UserAccount {
+  const existingRequests = Array.isArray(user.seatPackageRequests) ? user.seatPackageRequests : [];
+  let updated: UserAccount = {
+    ...user,
+    seatPackageRequests: [request, ...existingRequests].slice(0, 20)
+  };
+
+  if (autoFoldSeats && request.extraSeatsRequested > 0) {
+    const newExtra = (user.extraSeats || 0) + request.extraSeatsRequested;
+    const totalSeats = 1 + newExtra;
+    const foldedTotal = ANNUAL_LICENSE_PRICE + newExtra * EXTRA_SEAT_ANNUAL_PRICE;
+    const mergedEmails = Array.from(
+      new Set([
+        ...(user.assignedSeatEmails || [user.email]),
+        ...request.assigneeEmails.map((e) => e.trim().toLowerCase()).filter(Boolean)
+      ])
+    ).slice(0, totalSeats);
+
+    updated = {
+      ...updated,
+      tier: updated.tier === 'free' || updated.tier === 'payg' ? 'annual' : updated.tier,
+      licenseScope: 'nonexclusive',
+      licenseTermDays: LICENSE_TERM_DAYS,
+      includedSeats: 1,
+      extraSeats: newExtra,
+      totalSeats,
+      assignedSeatEmails: mergedEmails,
+      subscribedAt: updated.subscribedAt || new Date().toISOString(),
+      licenseExpiresAt:
+        updated.licenseExpiresAt ||
+        new Date(Date.now() + LICENSE_TERM_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+      licenseKey:
+        updated.licenseKey ||
+        `SIP-1Y-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.random()
+          .toString(36)
+          .substring(2, 6)
+          .toUpperCase()}`,
+      subscriptionPrice: `$${foldedTotal}/yr • 1-Year Non-Exclusive (${totalSeats} Seats)`
+    };
+  }
+
+  saveStoredUser(updated);
+  return updated;
 }
 
 export function cancelUserSubscription(user: UserAccount): UserAccount {
@@ -914,6 +1149,12 @@ export function cancelUserSubscription(user: UserAccount): UserAccount {
     tier: 'free',
     subscribedAt: undefined,
     subscriptionRenewal: undefined,
+    licenseExpiresAt: undefined,
+    licenseKey: undefined,
+    includedSeats: 1,
+    extraSeats: 0,
+    totalSeats: 1,
+    activeSeatId: undefined,
     paymentLast4: undefined,
     subscriptionPrice: '1 Free Crawl • $1/crawl, $3/adv'
   };
